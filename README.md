@@ -26,6 +26,7 @@ Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e preencha
 
 4. Nunca use `service_role` ou uma chave `secret` em variáveis `NEXT_PUBLIC_*`, no navegador ou em commits. `.env.local` já está no `.gitignore`.
 5. Os clientes estão em `lib/supabase/client.js` (navegador) e `lib/supabase/server.js` (servidor). Eles validam as variáveis quando inicializados. A aplicação atual ainda não os chama nem lê/escreve dados no Supabase.
+6. Para criar as tabelas da aplicação, abra o SQL Editor no painel do Supabase e execute `supabase/schema.sql`.
 
 ## Publicar na Vercel
 
