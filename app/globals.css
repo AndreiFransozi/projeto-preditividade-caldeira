@@ -1198,6 +1198,16 @@ input:focus, select:focus {
   color: var(--text-dim);
 }
 
+.auth-error {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(248, 81, 73, 0.3);
+  border-radius: 8px;
+  background: rgba(248, 81, 73, 0.12);
+  color: #f85149;
+  font-size: 0.85rem;
+}
+
 .alert-box {
   padding: 10px 14px;
   border-radius: 8px;

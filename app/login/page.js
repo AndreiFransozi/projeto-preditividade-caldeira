@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -11,9 +12,64 @@ export default function LoginPage() {
   const [fullName, setFullName] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [mode, setMode] = useState("login");
-  function handleSubmit(e) {
+  const [feedback, setFeedback] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("error")) {
+      setFeedback(
+        "Não foi possível confirmar seu cadastro. Tente entrar novamente ou solicite um novo link."
+      );
+    }
+  }, []);
+
+  async function handleSubmit(e) {
     e.preventDefault();
-    router.push("/dashboard");
+    setLoading(true);
+    setFeedback("");
+
+    try {
+      const supabase = createClient();
+
+      if (mode === "login") {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            data: {
+              full_name: fullName,
+              company_name: companyName,
+            },
+          },
+        });
+        if (error) throw error;
+        if (!data.session) {
+          setFeedback(
+            "Conta criada. Verifique seu e-mail para confirmar o cadastro antes de entrar."
+          );
+          setLoading(false);
+          return;
+        }
+      }
+
+      router.push("/dashboard");
+      router.refresh();
+    } catch (error) {
+      setFeedback(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível concluir a autenticação."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -29,9 +85,6 @@ export default function LoginPage() {
           {mode === "login"
             ? "Entre para monitorar suas caldeiras e telemetria em tempo real"
             : "Cadastre-se para gerenciar seus equipamentos e dados operacionais"}
-        </p>
-        <p className="sub">
-          Modo de visualização: login e cadastro não autenticam nem salvam dados.
         </p>
       </div>
 
@@ -83,8 +136,18 @@ export default function LoginPage() {
           />
         </div>
 
-        <button className="btn btn-primary btn-block">
-          {mode === "login" ? "Entrar no Painel" : "Criar Minha Conta de Proprietário"}
+        {feedback && (
+          <p className="auth-error" role="alert">
+            {feedback}
+          </p>
+        )}
+
+        <button className="btn btn-primary btn-block" disabled={loading}>
+          {loading
+            ? "Processando..."
+            : mode === "login"
+              ? "Entrar no Painel"
+              : "Criar Minha Conta de Proprietário"}
         </button>
       </form>
 
