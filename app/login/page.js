@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,7 +17,10 @@ export default function LoginPage() {
 
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
-    if (searchParams.has("error")) {
+    if (searchParams.has("senha")) {
+      setFeedbackType("info");
+      setFeedback("Sua senha foi redefinida. Entre com a nova senha.");
+    } else if (searchParams.has("error")) {
       setFeedback(
         "Não foi possível confirmar seu cadastro. Tente entrar novamente ou solicite um novo link."
       );
@@ -31,59 +33,30 @@ export default function LoginPage() {
     setFeedback("");
 
     try {
-      if (mode === "forgot") {
-        const supabase = createClient();
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/auth/callback?next=/redefinir-senha`,
-        });
-        if (error) throw error;
+      const response = await fetch(
+        mode === "login" ? "/auth/login" : "/auth/signup",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            mode === "login"
+              ? { identifier: email, password }
+              : { email, password, fullName, companyName }
+          ),
+        }
+      );
+      const result = await response.json();
 
+      if (!response.ok) {
+        throw new Error(result.error || "Não foi possível concluir.");
+      }
+
+      if (mode === "signup" && result.confirmationRequired) {
         setFeedbackType("info");
         setFeedback(
-          "Se houver uma conta associada a este e-mail, enviaremos um link para redefinir a senha."
+          "Conta criada. Verifique seu e-mail para confirmar o cadastro antes de entrar."
         );
         return;
-      } else if (mode === "login") {
-        if (email.includes("@")) {
-          const supabase = createClient();
-          const { error } = await supabase.auth.signInWithPassword({
-            email,
-            password,
-          });
-          if (error) throw error;
-        } else {
-          const response = await fetch("/auth/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username: email, password }),
-          });
-          const result = await response.json();
-          if (!response.ok) {
-            throw new Error(result.error || "Não foi possível entrar.");
-          }
-        }
-      } else {
-        const supabase = createClient();
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
-            data: {
-              full_name: fullName,
-              company_name: companyName,
-            },
-          },
-        });
-        if (error) throw error;
-        if (!data.session) {
-          setFeedbackType("info");
-          setFeedback(
-            "Conta criada. Verifique seu e-mail para confirmar o cadastro antes de entrar."
-          );
-          setLoading(false);
-          return;
-        }
       }
 
       router.push("/dashboard");
@@ -111,16 +84,12 @@ export default function LoginPage() {
         <h2>
           {mode === "login"
             ? "Acesso do Proprietário"
-            : mode === "signup"
-              ? "Cadastro de Proprietário"
-              : "Redefinir senha"}
+            : "Cadastro de Proprietário"}
         </h2>
         <p className="sub">
           {mode === "login"
             ? "Entre para monitorar suas caldeiras e telemetria em tempo real"
-            : mode === "signup"
-              ? "Cadastre-se para gerenciar seus equipamentos e dados operacionais"
-              : "Informe seu e-mail e enviaremos um link para criar uma nova senha"}
+            : "Cadastre-se para gerenciar seus equipamentos e dados operacionais"}
         </p>
       </div>
 
@@ -167,19 +136,18 @@ export default function LoginPage() {
           />
         </div>
 
-        {mode !== "forgot" && (
-          <div className="form-group">
-            <label className="input-label">Senha</label>
-            <input
-              type="password"
-              placeholder="Mínimo 6 caracteres"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={6}
-              required
-            />
-          </div>
-        )}
+        <div className="form-group">
+          <label className="input-label">Senha</label>
+          <input
+            type="password"
+            autoComplete={mode === "login" ? "current-password" : "new-password"}
+            placeholder="Mínimo 6 caracteres"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={6}
+            required
+          />
+        </div>
 
         {feedback && (
           <p
@@ -207,28 +175,18 @@ export default function LoginPage() {
           className="link-button"
           onClick={() => {
             setFeedback("");
-            setMode(mode === "signup" || mode === "forgot" ? "login" : "signup");
+            setMode(mode === "signup" ? "login" : "signup");
           }}
         >
           {mode === "signup"
             ? "Já possui conta? Faça login aqui"
-            : mode === "forgot"
-              ? "Voltar para o login"
-              : "Não tem conta? Cadastre-se como proprietário"}
+            : "Não tem conta? Cadastre-se como proprietário"}
         </button>
         {mode === "login" && (
           <p>
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setFeedback("");
-                if (!email.includes("@")) setEmail("");
-                setMode("forgot");
-              }}
-            >
+            <a className="link-button" href="/esqueci-senha">
               Esqueceu a senha? Redefinir
-            </button>
+            </a>
           </p>
         )}
       </div>

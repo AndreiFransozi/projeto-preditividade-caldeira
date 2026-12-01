@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 
 export default function LogoutButton() {
   const router = useRouter();
@@ -14,8 +13,10 @@ export default function LogoutButton() {
     setError("");
 
     try {
-      const { error: signOutError } = await createClient().auth.signOut();
-      if (signOutError) throw signOutError;
+      const response = await fetch("/auth/logout", { method: "POST" });
+      if (!response.ok) {
+        throw new Error("Não foi possível encerrar a sessão.");
+      }
 
       router.replace("/login");
       router.refresh();

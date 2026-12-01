@@ -17,9 +17,15 @@ export async function middleware(request) {
   }
 
   const supabase = createServerClient(url, key, {
+    cookieOptions: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    },
     cookies: {
       getAll: () => request.cookies.getAll(),
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value }) =>
           request.cookies.set(name, value)
         );
@@ -27,6 +33,9 @@ export async function middleware(request) {
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options)
         );
+        Object.entries(headers ?? {}).forEach(([name, value]) => {
+          response.headers.set(name, value);
+        });
       },
     },
   });
@@ -38,22 +47,41 @@ export async function middleware(request) {
   const isPublic =
     pathname === "/login" ||
     pathname.startsWith("/login/") ||
+    pathname === "/esqueci-senha" ||
+    pathname.startsWith("/esqueci-senha/") ||
+    pathname === "/redefinir-senha" ||
+    pathname.startsWith("/redefinir-senha/") ||
     pathname === "/auth/login" ||
+    pathname === "/auth/signup" ||
+    pathname === "/auth/logout" ||
+    pathname === "/auth/password-reset" ||
+    pathname === "/auth/password-update" ||
+    pathname === "/auth/confirm" ||
     pathname === "/auth/callback" ||
-    pathname.startsWith("/auth/callback/");
+    pathname.startsWith("/auth/callback/") ||
+    pathname === "/api/caldeiras";
+
+  function preserveAuthResponse(target) {
+    response.cookies.getAll().forEach((cookie) => {
+      target.cookies.set(cookie);
+    });
+    ["Cache-Control", "Expires", "Pragma"].forEach((name) => {
+      const value = response.headers.get(name);
+      if (value) target.headers.set(name, value);
+    });
+    return target;
+  }
 
   if (!user && !isPublic) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return preserveAuthResponse(
+      NextResponse.redirect(new URL("/login", request.url))
+    );
   }
 
   if (user && (pathname === "/login" || pathname.startsWith("/login/"))) {
-    const redirectResponse = NextResponse.redirect(
-      new URL("/dashboard", request.url)
+    return preserveAuthResponse(
+      NextResponse.redirect(new URL("/dashboard", request.url))
     );
-    response.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie);
-    });
-    return redirectResponse;
   }
 
   return response;

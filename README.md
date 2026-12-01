@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e preencha as variáveis públicas do Supabase. São aceitos `NEXT_PUBLIC_SUPABASE_URL` com `NEXT_PUBLIC_SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; em ambientes de servidor, também são aceitos `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`. Não substitua um `.env.local` que já contenha seus valores. Abra `http://localhost:3000`.
+Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e configure as variáveis indicadas abaixo. São aceitos `NEXT_PUBLIC_SUPABASE_URL` com `NEXT_PUBLIC_SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; em ambientes de servidor, também são aceitos `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`. Não substitua um `.env.local` que já contenha seus valores. Abra `http://localhost:3000`.
 
 ## Conectar o Supabase
 
@@ -22,11 +22,14 @@ Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e preencha
    ```dotenv
    NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=sua_chave_anon
+   NEXT_PUBLIC_SITE_URL=http://localhost:3000
+   PASSWORD_RECOVERY_SECRET=
    ```
 
-4. Nunca use `service_role` ou uma chave `secret` em variáveis `NEXT_PUBLIC_*`, no navegador ou em commits. `.env.local` já está no `.gitignore`.
-5. Os clientes estão em `lib/supabase/client.js` (navegador) e `lib/supabase/server.js` (servidor). Login, cadastro e proteção das páginas usam autenticação Supabase. Cadastros com confirmação por e-mail retornam pelo caminho `/auth/callback`; a redefinição de senha envia um link por e-mail e permite definir a nova senha em `/redefinir-senha`.
-6. Para criar as tabelas da aplicação, abra o SQL Editor no painel do Supabase e execute `supabase/schema.sql`.
+4. Preencha `PASSWORD_RECOVERY_SECRET` com pelo menos 32 bytes aleatórios (por exemplo, `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`) e mantenha-o apenas no servidor.
+5. Nunca use `service_role` ou uma chave `secret` em variáveis `NEXT_PUBLIC_*`, no navegador ou em commits. `.env.local` já está no `.gitignore`. As sessões Supabase são mantidas em cookies `HttpOnly`; em produção também usam `Secure`.
+6. Os clientes estão em `lib/supabase/client.js` (navegador) e `lib/supabase/server.js` (servidor). Login, cadastro, atualização de senha e gravações autenticadas passam por rotas server-side. Cadastros com confirmação retornam por `/auth/callback`; a recuperação usa `/auth/confirm`.
+7. Para criar as tabelas da aplicação, abra o SQL Editor no painel do Supabase e execute `supabase/schema.sql`.
 
 ### Login de desenvolvimento por username
 
@@ -44,22 +47,51 @@ O e-mail deve pertencer a um usuário já cadastrado no Supabase Auth. O servido
 1. Envie o repositório para o GitHub.
 2. Entre em [vercel.com](https://vercel.com), selecione **Add New > Project** e importe o repositório.
 3. Mantenha **Framework Preset: Next.js**, **Root Directory: `./`** e os comandos padrão de build. A Vercel detecta o Next.js automaticamente; não é necessário um `vercel.json` customizado.
-4. Antes de publicar, em **Environment Variables**, adicione as variáveis públicas `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Os nomes `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, usados por integrações do Supabase, também são aceitos e mapeados para o cliente do navegador:
+4. Antes de publicar, em **Environment Variables**, configure:
 
-   | Nome | Valor |
-   | --- | --- |
-   | `NEXT_PUBLIC_SUPABASE_URL` | Project URL do Supabase |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Chave pública anon do Supabase |
+   | Nome | Valor | Exposição |
+   | --- | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Project URL do Supabase | Pública |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chave pública anon/publishable | Pública |
+   | `NEXT_PUBLIC_SITE_URL` | URL canônica do app, sem `/` no final | Pública |
+   | `PASSWORD_RECOVERY_SECRET` | Segredo aleatório de pelo menos 32 bytes | Somente servidor |
+   | `DEV_LOGIN_USERNAME` e `DEV_LOGIN_EMAIL` | Alias e e-mail existente do usuário de desenvolvimento | Somente servidor |
+   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET_KEY` | Chaves do Cloudflare Turnstile; ambas ativam o CAPTCHA | Pública / somente servidor |
 
-   Selecione **Production**, **Preview** e **Development** (ou os ambientes que pretende usar). Para projetos Supabase separados por ambiente, use as credenciais correspondentes em cada ambiente.
+   Selecione **Production**, **Preview** e **Development** (ou os ambientes que pretende usar). Use como `NEXT_PUBLIC_SITE_URL` a URL canônica de cada ambiente; gere um `PASSWORD_RECOVERY_SECRET` forte e exclusivo para cada ambiente.
 5. Clique em **Deploy**. Para mudanças futuras, faça push para o GitHub; a Vercel criará deployments automaticamente.
 6. Se alterar variáveis depois do deploy, faça **Redeploy** para que o novo build as receba.
 7. Para rodar localmente usando as variáveis cadastradas na Vercel, instale a CLI e execute `vercel link` e `vercel env pull .env.local` na raiz do projeto.
 
+## Configuração manual de recuperação no Supabase
+
+1. Em **Authentication > URL Configuration**, defina **Site URL** para o domínio principal publicado na Vercel. Em **Redirect URLs**, permita `https://seu-dominio.vercel.app/auth/confirm?next=/redefinir-senha`, `https://seu-dominio.vercel.app/auth/callback` e os equivalentes locais `http://localhost:3000/auth/confirm?next=/redefinir-senha` e `http://localhost:3000/auth/callback`. Para Preview, use padrões restritos ao domínio da sua equipe Vercel.
+2. Em **Authentication > Email Templates > Reset Password**, use um link direto para o Route Handler, usando o `RedirectTo` enviado pelo app:
+
+   ```html
+   <a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery">
+     Redefinir senha
+   </a>
+   ```
+
+   O template padrão com `{{ .ConfirmationURL }}` não entrega `token_hash` diretamente à rota `/auth/confirm`.
+3. Em **Authentication > Password Settings**, configure a política de senha para no mínimo 12 caracteres. Em **Authentication > Rate Limits**, revise os limites de envio de e-mail. Para produção, configure SMTP próprio e verifique o domínio do remetente. A interface aplica 60 segundos de cooldown; o limite do Supabase continua sendo a proteção no servidor.
+4. Opcionalmente, crie um widget Cloudflare Turnstile e configure as duas variáveis de ambiente documentadas para ativar a verificação CAPTCHA.
+
+## Checklist de testes
+
+- Solicitar redefinição para e-mail cadastrado e não cadastrado: a interface deve mostrar exatamente a mesma mensagem genérica.
+- Enviar novamente durante 60 segundos: botão permanece desabilitado e exibe a contagem regressiva.
+- Abrir link expirado ou já usado: redireciona para `/esqueci-senha?erro=link_invalido`.
+- Tentar senha curta, sem letra, sem número ou confirmação diferente: rejeitada no cliente e no servidor.
+- Redefinir com senha válida: sessão atual e outras sessões são encerradas; login mostra confirmação de sucesso.
+- Testar `next=//example.com`, `next=https://example.com` e `next=/\example.com`: nenhum deve sair do domínio; links inválidos vão para a tela de link inválido.
+- Tentar abrir `/redefinir-senha` sem sessão/cookie de recuperação válidos: redireciona para `/esqueci-senha`.
+
 ## Verificação e limites atuais
 
 - Confirme que o deployment da Vercel concluiu e abra a URL de produção.
-- No Supabase, em **Authentication > URL Configuration**, permita a URL da aplicação seguida de `/auth/callback` para confirmação de e-mail e redefinição de senha (por exemplo, `http://localhost:3000/auth/callback` em desenvolvimento e a URL equivalente em produção).
+- No Supabase, permita os callbacks de confirmação e recuperação descritos acima.
 - Algumas telas ainda usam dados locais/de demonstração. Antes de armazenar dados reais, implemente as consultas e migrações necessárias e habilite RLS com políticas específicas para cada tabela.
 - Não use dados operacionais reais até a persistência e as políticas RLS estarem concluídas.
 

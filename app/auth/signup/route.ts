@@ -1,0 +1,82 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import {
+  PASSWORD_RECOVERY_COOKIE,
+  PASSWORD_RECOVERY_COOKIE_OPTIONS,
+} from "@/lib/auth/password-recovery";
+
+function jsonResponse(body: object, status = 200) {
+  const response = NextResponse.json(body, { status });
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+export async function POST(request: NextRequest) {
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return jsonResponse(
+      { error: "Não foi possível concluir o cadastro." },
+      400
+    );
+  }
+
+  if (!payload || typeof payload !== "object") {
+    return jsonResponse(
+      { error: "Não foi possível concluir o cadastro." },
+      400
+    );
+  }
+
+  const { email, password, fullName, companyName } = payload as {
+    email?: unknown;
+    password?: unknown;
+    fullName?: unknown;
+    companyName?: unknown;
+  };
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+
+  if (
+    typeof email !== "string" ||
+    !email.trim() ||
+    typeof password !== "string" ||
+    !password ||
+    !siteUrl
+  ) {
+    return jsonResponse(
+      { error: "Não foi possível concluir o cadastro." },
+      400
+    );
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: {
+      emailRedirectTo: `${siteUrl.replace(/\/$/, "")}/auth/callback`,
+      data: {
+        full_name: typeof fullName === "string" ? fullName.trim() : "",
+        company_name:
+          typeof companyName === "string" ? companyName.trim() : "",
+      },
+    },
+  });
+
+  if (error) {
+    return jsonResponse(
+      { error: "Não foi possível concluir o cadastro." },
+      400
+    );
+  }
+
+  const response = jsonResponse({
+    confirmationRequired: !data.session,
+  });
+  response.cookies.set(PASSWORD_RECOVERY_COOKIE, "", {
+    ...PASSWORD_RECOVERY_COOKIE_OPTIONS,
+    maxAge: 0,
+  });
+  return response;
+}

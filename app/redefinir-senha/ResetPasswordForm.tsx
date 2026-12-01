@@ -1,38 +1,55 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { passwordResetSchema } from "@/lib/password-reset-schema";
 
-export default function RedefinirSenhaPage() {
+export default function ResetPasswordForm() {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [feedback, setFeedback] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFeedback("");
 
-    if (password !== confirmPassword) {
-      setFeedback("As senhas não coincidem.");
+    const validation = passwordResetSchema.safeParse({
+      password,
+      confirmPassword,
+    });
+    if (!validation.success) {
+      setFeedback(validation.error.issues[0]?.message ?? "Senha inválida.");
       return;
     }
 
     setLoading(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
+      const response = await fetch("/auth/password-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(validation.data),
+      });
+      const result = await response.json();
 
-      router.push("/dashboard");
+      if (response.status === 401) {
+        router.replace("/esqueci-senha?erro=link_invalido");
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(
+          result.error || "Não foi possível atualizar a senha."
+        );
+      }
+
+      router.replace("/login?senha=atualizada");
       router.refresh();
     } catch (error) {
       setFeedback(
         error instanceof Error
           ? error.message
-          : "Não foi possível redefinir a senha."
+          : "Não foi possível atualizar a senha."
       );
     } finally {
       setLoading(false);
@@ -48,7 +65,9 @@ export default function RedefinirSenhaPage() {
       />
       <div className="auth-header">
         <h2>Crie uma nova senha</h2>
-        <p className="sub">Escolha uma senha com pelo menos 6 caracteres</p>
+        <p className="sub">
+          Use no mínimo 12 caracteres, incluindo letras e números.
+        </p>
       </div>
 
       <form onSubmit={handleSubmit}>
@@ -60,7 +79,6 @@ export default function RedefinirSenhaPage() {
             id="new-password"
             type="password"
             autoComplete="new-password"
-            minLength={6}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
@@ -74,7 +92,6 @@ export default function RedefinirSenhaPage() {
             id="confirm-password"
             type="password"
             autoComplete="new-password"
-            minLength={6}
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}
             required
