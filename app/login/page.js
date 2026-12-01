@@ -166,7 +166,7 @@ export default function LoginPage() {
       </div>
 
       <div className="auth-footer-tag">
-        🛡️ Monitoramento preditivo com conformidade NR-13
+         Monitoramento preditivo com conformidade NR-13
       </div>
     </div>
   );

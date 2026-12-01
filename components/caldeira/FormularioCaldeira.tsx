@@ -19,6 +19,7 @@ import {
   type CaracterizacaoCaldeiraData,
   type CaracterizacaoCaldeiraInput,
 } from "@/lib/schemas";
+import { createClient } from "@/lib/supabase/client";
 
 const valoresIniciais: CaracterizacaoCaldeiraInput = {
   identificacao: {
@@ -210,6 +211,7 @@ export default function FormularioCaldeira() {
     tipo: "sucesso" | "erro" | "info";
     mensagem: string;
   } | null>(null);
+  const [salvando, setSalvando] = useState(false);
   const form = useForm<
     CaracterizacaoCaldeiraInput,
     unknown,
@@ -225,14 +227,109 @@ export default function FormularioCaldeira() {
   const errosTecnicos = form.formState.errors.dadosTecnicos;
   const errosCombustiveis = form.formState.errors.combustiveis;
 
-  function onSubmit(dados: CaracterizacaoCaldeiraData) {
-    void dados;
-    setFeedback({
-      tipo: "sucesso",
-      mensagem:
-        "Dados validados. O envio para gravação no servidor ainda não está disponível.",
-    });
-    // TODO: integrar o envio com a API de cadastro de equipamentos.
+  async function onSubmit(dados: CaracterizacaoCaldeiraData) {
+    setSalvando(true);
+    setFeedback(null);
+
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (authError || !user) {
+        setFeedback({
+          tipo: "erro",
+          mensagem: "Você precisa entrar no sistema antes de salvar.",
+        });
+        return;
+      }
+
+      const { data: caldeira, error: caldeiraError } = await supabase
+        .from("caldeiras")
+        .insert({
+          owner_id: user.id,
+          proprietario_id: null,
+          responsavel_id: null,
+          descricao_curta: dados.identificacao.descricaoCurta,
+          numero_equipamento: dados.identificacao.numeroEquipamento,
+          descricao_equipamento: dados.identificacao.descricaoEquipamento,
+          numero_posicao_operacional:
+            dados.identificacao.numeroPosicaoOperacional,
+          descricao_posicao: dados.identificacao.descricaoPosicao,
+          categoria_nr13: dados.identificacao.categoriaNr13,
+          data_inicio_operacao: dados.identificacao.dataInicioOperacao,
+          fabricante_nome: dados.fabricante.nome,
+          fabricante_modelo: dados.fabricante.modelo,
+          numero_serie: dados.fabricante.numeroSerie,
+          numero_ordem_fabricacao: dados.fabricante.numeroOrdemFabricacao,
+          forma_construtiva_fabricante: dados.fabricante.formaConstrutiva,
+          vapor_gerado: dados.fabricante.vaporGerado,
+          capacidade_geracao_vapor: dados.dadosTecnicos.capacidadeGeracaoVapor,
+          capacidade_queima_solidos:
+            dados.dadosTecnicos.capacidadeQueimaSolidos,
+          pmta: dados.dadosTecnicos.pmta,
+          pressao_nominal_trabalho:
+            dados.dadosTecnicos.pressaoNominalTrabalho,
+          pressao_saida_vapor: dados.dadosTecnicos.pressaoSaidaVapor,
+          temperatura_vapor_processo:
+            dados.dadosTecnicos.temperaturaVaporProcesso,
+          natureza_vapor_gerado: dados.dadosTecnicos.naturezaVaporGerado,
+          superficie_aquecimento: dados.dadosTecnicos.superficieAquecimento,
+          forma_construtiva_dados_tecnicos:
+            dados.dadosTecnicos.formaConstrutiva,
+        })
+        .select("id")
+        .single();
+
+      if (caldeiraError || !caldeira) {
+        throw caldeiraError ?? new Error("Não foi possível salvar a caldeira.");
+      }
+
+      const combustiveis = [
+        dados.combustiveis.principal,
+        dados.combustiveis.auxiliar1,
+        dados.combustiveis.auxiliar2,
+      ].filter((tipo): tipo is string => Boolean(tipo));
+
+      if (combustiveis.length > 0) {
+        const { error: combustiveisError } = await supabase
+          .from("caldeira_combustiveis")
+          .insert(
+            combustiveis.map((tipo, indice) => ({
+              caldeira_id: caldeira.id,
+              tipo,
+              principal: indice === 0,
+              posicao: indice + 1,
+            }))
+          );
+
+        if (combustiveisError) {
+          await supabase.from("caldeiras").delete().eq("id", caldeira.id);
+          throw combustiveisError;
+        }
+      }
+
+      setFeedback({
+        tipo: "sucesso",
+        mensagem: "Caldeira salva no Supabase com sucesso.",
+      });
+    } catch (error) {
+      console.error("Erro ao salvar caldeira:", error);
+
+      const mensagem =
+        error && typeof error === "object" && "message" in error
+          ? String(error.message)
+          : "Erro desconhecido ao salvar os dados.";
+
+      setFeedback({
+        tipo: "erro",
+        mensagem: `Não foi possível salvar: ${mensagem}`,
+      });
+    } finally {
+      setSalvando(false);
+    }
   }
 
   function cancelar() {
@@ -498,9 +595,10 @@ export default function FormularioCaldeira() {
           </button>
           <button
             type="submit"
+            disabled={salvando}
             className="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-500 px-6 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
           >
-            Salvar
+            {salvando ? "Salvando..." : "Salvar"}
           </button>
         </div>
       </form>
