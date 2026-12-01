@@ -31,9 +31,8 @@ export default function LoginPage() {
     setFeedback("");
 
     try {
-      const supabase = createClient();
-
       if (mode === "forgot") {
+        const supabase = createClient();
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/auth/callback?next=/redefinir-senha`,
         });
@@ -45,12 +44,26 @@ export default function LoginPage() {
         );
         return;
       } else if (mode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (error) throw error;
+        if (email.includes("@")) {
+          const supabase = createClient();
+          const { error } = await supabase.auth.signInWithPassword({
+            email,
+            password,
+          });
+          if (error) throw error;
+        } else {
+          const response = await fetch("/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: email, password }),
+          });
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error(result.error || "Não foi possível entrar.");
+          }
+        }
       } else {
+        const supabase = createClient();
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -105,9 +118,9 @@ export default function LoginPage() {
         <p className="sub">
           {mode === "login"
             ? "Entre para monitorar suas caldeiras e telemetria em tempo real"
-          : mode === "signup"
-            ? "Cadastre-se para gerenciar seus equipamentos e dados operacionais"
-            : "Informe seu e-mail e enviaremos um link para criar uma nova senha"}
+            : mode === "signup"
+              ? "Cadastre-se para gerenciar seus equipamentos e dados operacionais"
+              : "Informe seu e-mail e enviaremos um link para criar uma nova senha"}
         </p>
       </div>
 
@@ -137,10 +150,17 @@ export default function LoginPage() {
         )}
 
         <div className="form-group">
-          <label className="input-label">E-mail</label>
+          <label className="input-label">
+            {mode === "login" ? "E-mail ou nome de usuário" : "E-mail"}
+          </label>
           <input
-            type="email"
-            placeholder="seu@email.com"
+            type={mode === "login" ? "text" : "email"}
+            autoComplete={mode === "login" ? "username" : "email"}
+            placeholder={
+              mode === "login"
+                ? "seu@email.com ou devsafelife"
+                : "seu@email.com"
+            }
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -203,6 +223,7 @@ export default function LoginPage() {
               className="link-button"
               onClick={() => {
                 setFeedback("");
+                if (!email.includes("@")) setEmail("");
                 setMode("forgot");
               }}
             >

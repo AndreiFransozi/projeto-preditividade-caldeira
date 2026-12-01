@@ -28,6 +28,17 @@ Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e preencha
 5. Os clientes estão em `lib/supabase/client.js` (navegador) e `lib/supabase/server.js` (servidor). Login, cadastro e proteção das páginas usam autenticação Supabase. Cadastros com confirmação por e-mail retornam pelo caminho `/auth/callback`; a redefinição de senha envia um link por e-mail e permite definir a nova senha em `/redefinir-senha`.
 6. Para criar as tabelas da aplicação, abra o SQL Editor no painel do Supabase e execute `supabase/schema.sql`.
 
+### Login de desenvolvimento por username
+
+O login continua aceitando e-mail. Para permitir também um alias de username, configure no `.env.local` e nas variáveis do projeto Vercel:
+
+```dotenv
+DEV_LOGIN_USERNAME=devsafelife
+DEV_LOGIN_EMAIL=email-da-conta-existente-no-supabase
+```
+
+O e-mail deve pertencer a um usuário já cadastrado no Supabase Auth. O servidor usa o alias para localizar esse e-mail e o Supabase valida a senha; nenhuma senha é salva em variável de ambiente ou no código. Essas variáveis não devem usar o prefixo `NEXT_PUBLIC_`.
+
 ## Publicar na Vercel
 
 1. Envie o repositório para o GitHub.

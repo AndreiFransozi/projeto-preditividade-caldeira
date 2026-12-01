@@ -38,6 +38,7 @@ export async function middleware(request) {
   const isPublic =
     pathname === "/login" ||
     pathname.startsWith("/login/") ||
+    pathname === "/auth/login" ||
     pathname === "/auth/callback" ||
     pathname.startsWith("/auth/callback/");
 
