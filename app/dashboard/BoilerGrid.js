@@ -773,51 +773,6 @@ export default function BoilerGrid({
                             </div>
                           </div>
                         </div>
-
-                        {/* Diagnóstico Preditivo SafeLife AI */}
-                        <div className="predictive-card card">
-                          <div className="predictive-header">
-                            <span className="predictive-badge">SafeLife AI Preditividade</span>
-                            <span className="predictive-meta">Análise em Tempo Real</span>
-                          </div>
-                          <div className="predictive-body">
-                            <div className="predictive-row">
-                              <span className="pred-icon">🛡️</span>
-                              <div>
-                                <strong>Conformidade com Norma Regulamentadora NR-13:</strong>
-                                <p>
-                                  {p < maxP * 0.9
-                                    ? "A pressão operacional encontra-se estritamente abaixo da PMTA calibrada de projeto. As válvulas de alívio e segurança estão operando com folga adequada."
-                                    : "ATENÇÃO: A pressão de operação aproximou-se da pressão máxima de trabalho admissível. Recomenda-se aferir a válvula de segurança e o sistema de modulação do queimador."}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="predictive-row">
-                              <span className="pred-icon">🔬</span>
-                              <div>
-                                <strong>Previsão de Vida Útil e Fadiga Térmica:</strong>
-                                <p>
-                                  Cálculo baseado em ciclos térmicos: regime de operação com
-                                  desgaste moderado. Sem picos abruptos de sobrepressão
-                                  detectados nas últimas leituras.
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="predictive-row">
-                              <span className="pred-icon">💡</span>
-                              <div>
-                                <strong>Recomendação Operacional:</strong>
-                                <p>
-                                  Manter drenagem de fundo (purga) periódica para controle de
-                                  sólidos dissolvidos e inspeção do abrandador de água de
-                                  alimentação.
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
                       </>
                     );
                   })()}
