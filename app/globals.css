@@ -928,61 +928,6 @@ a:hover {
   margin-top: 8px;
 }
 
-/* PREDICTIVE INSIGHT CARD */
-.predictive-card {
-  background: rgba(16, 61, 131, 0.15);
-  border: 1px solid rgba(22, 137, 216, 0.35);
-  border-radius: var(--radius);
-  padding: 18px;
-}
-
-.predictive-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 14px;
-}
-
-.predictive-badge {
-  background: var(--accent);
-  color: #fff;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.predictive-meta {
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
-.predictive-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.predictive-row {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-.pred-icon {
-  font-size: 1.2rem;
-  line-height: 1;
-}
-
-.predictive-row p {
-  margin: 3px 0 0;
-  font-size: 0.85rem;
-  color: var(--text-dim);
-  line-height: 1.4;
-}
-
 /* ==========================================================
    HISTORY TABLE
    ========================================================== */

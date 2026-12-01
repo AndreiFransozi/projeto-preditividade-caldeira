@@ -647,7 +647,7 @@ export default function BoilerGrid({
                 className={`tab-btn ${activeTab === "telemetria" ? "active" : ""}`}
                 onClick={() => setActiveTab("telemetria")}
               >
-                📡 Telemetria & Preditividade
+                📡 Telemetria
               </button>
               <button
                 className={`tab-btn ${activeTab === "historico" ? "active" : ""}`}
@@ -670,7 +670,7 @@ export default function BoilerGrid({
             </div>
 
             <div className="modal-body">
-              {/* ABA 1: Telemetria & Preditividade */}
+              {/* ABA 1: Telemetria */}
               {activeTab === "telemetria" && (
                 <div className="telemetry-deep-view">
                   {(() => {

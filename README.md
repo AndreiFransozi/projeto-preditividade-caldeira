@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e preencha `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` com os valores do seu projeto Supabase. Não substitua um `.env.local` que já contenha seus valores. Abra `http://localhost:3000`.
+Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e preencha as variáveis públicas do Supabase. São aceitos `NEXT_PUBLIC_SUPABASE_URL` com `NEXT_PUBLIC_SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; em ambientes de servidor, também são aceitos `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`. Não substitua um `.env.local` que já contenha seus valores. Abra `http://localhost:3000`.
 
 ## Conectar o Supabase
 
@@ -33,7 +33,7 @@ Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e preencha
 1. Envie o repositório para o GitHub.
 2. Entre em [vercel.com](https://vercel.com), selecione **Add New > Project** e importe o repositório.
 3. Mantenha **Framework Preset: Next.js**, **Root Directory: `./`** e os comandos padrão de build. A Vercel detecta o Next.js automaticamente; não é necessário um `vercel.json` customizado.
-4. Antes de publicar, em **Environment Variables**, adicione:
+4. Antes de publicar, em **Environment Variables**, adicione as variáveis públicas `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Os nomes `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, usados por integrações do Supabase, também são aceitos e mapeados para o cliente do navegador:
 
    | Nome | Valor |
    | --- | --- |
