@@ -13,10 +13,12 @@ export default function LoginPage() {
   const [companyName, setCompanyName] = useState("");
   const [mode, setMode] = useState("login");
   const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("error");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("error")) {
+    const searchParams = new URLSearchParams(window.location.search);
+    if (searchParams.has("error")) {
       setFeedback(
         "Não foi possível confirmar seu cadastro. Tente entrar novamente ou solicite um novo link."
       );
@@ -31,7 +33,18 @@ export default function LoginPage() {
     try {
       const supabase = createClient();
 
-      if (mode === "login") {
+      if (mode === "forgot") {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/auth/callback?next=/redefinir-senha`,
+        });
+        if (error) throw error;
+
+        setFeedbackType("info");
+        setFeedback(
+          "Se houver uma conta associada a este e-mail, enviaremos um link para redefinir a senha."
+        );
+        return;
+      } else if (mode === "login") {
         const { error } = await supabase.auth.signInWithPassword({
           email,
           password,
@@ -51,6 +64,7 @@ export default function LoginPage() {
         });
         if (error) throw error;
         if (!data.session) {
+          setFeedbackType("info");
           setFeedback(
             "Conta criada. Verifique seu e-mail para confirmar o cadastro antes de entrar."
           );
@@ -62,6 +76,7 @@ export default function LoginPage() {
       router.push("/dashboard");
       router.refresh();
     } catch (error) {
+      setFeedbackType("error");
       setFeedback(
         error instanceof Error
           ? error.message
@@ -80,11 +95,19 @@ export default function LoginPage() {
         alt="SafeLife AI"
       />
       <div className="auth-header">
-        <h2>{mode === "login" ? "Acesso do Proprietário" : "Cadastro de Proprietário"}</h2>
+        <h2>
+          {mode === "login"
+            ? "Acesso do Proprietário"
+            : mode === "signup"
+              ? "Cadastro de Proprietário"
+              : "Redefinir senha"}
+        </h2>
         <p className="sub">
           {mode === "login"
             ? "Entre para monitorar suas caldeiras e telemetria em tempo real"
-            : "Cadastre-se para gerenciar seus equipamentos e dados operacionais"}
+          : mode === "signup"
+            ? "Cadastre-se para gerenciar seus equipamentos e dados operacionais"
+            : "Informe seu e-mail e enviaremos um link para criar uma nova senha"}
         </p>
       </div>
 
@@ -124,20 +147,25 @@ export default function LoginPage() {
           />
         </div>
 
-        <div className="form-group">
-          <label className="input-label">Senha</label>
-          <input
-            type="password"
-            placeholder="Mínimo 6 caracteres"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            minLength={6}
-            required
-          />
-        </div>
+        {mode !== "forgot" && (
+          <div className="form-group">
+            <label className="input-label">Senha</label>
+            <input
+              type="password"
+              placeholder="Mínimo 6 caracteres"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={6}
+              required
+            />
+          </div>
+        )}
 
         {feedback && (
-          <p className="auth-error" role="alert">
+          <p
+            className={feedbackType === "info" ? "alert-box info" : "auth-error"}
+            role={feedbackType === "info" ? "status" : "alert"}
+          >
             {feedback}
           </p>
         )}
@@ -147,7 +175,9 @@ export default function LoginPage() {
             ? "Processando..."
             : mode === "login"
               ? "Entrar no Painel"
-              : "Criar Minha Conta de Proprietário"}
+              : mode === "signup"
+                ? "Criar Minha Conta de Proprietário"
+                : "Enviar link de redefinição"}
         </button>
       </form>
 
@@ -156,13 +186,30 @@ export default function LoginPage() {
           type="button"
           className="link-button"
           onClick={() => {
-            setMode(mode === "login" ? "signup" : "login");
+            setFeedback("");
+            setMode(mode === "signup" || mode === "forgot" ? "login" : "signup");
           }}
         >
-          {mode === "login"
-            ? "Não tem conta? Cadastre-se como proprietário"
-            : "Já possui conta? Faça login aqui"}
+          {mode === "signup"
+            ? "Já possui conta? Faça login aqui"
+            : mode === "forgot"
+              ? "Voltar para o login"
+              : "Não tem conta? Cadastre-se como proprietário"}
         </button>
+        {mode === "login" && (
+          <p>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setFeedback("");
+                setMode("forgot");
+              }}
+            >
+              Esqueceu a senha? Redefinir
+            </button>
+          </p>
+        )}
       </div>
 
       <div className="auth-footer-tag">

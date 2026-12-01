@@ -25,7 +25,7 @@ Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e preencha
    ```
 
 4. Nunca use `service_role` ou uma chave `secret` em variáveis `NEXT_PUBLIC_*`, no navegador ou em commits. `.env.local` já está no `.gitignore`.
-5. Os clientes estão em `lib/supabase/client.js` (navegador) e `lib/supabase/server.js` (servidor). Login, cadastro e proteção das páginas usam autenticação Supabase. Cadastros com confirmação por e-mail retornam pelo caminho `/auth/callback`.
+5. Os clientes estão em `lib/supabase/client.js` (navegador) e `lib/supabase/server.js` (servidor). Login, cadastro e proteção das páginas usam autenticação Supabase. Cadastros com confirmação por e-mail retornam pelo caminho `/auth/callback`; a redefinição de senha envia um link por e-mail e permite definir a nova senha em `/redefinir-senha`.
 6. Para criar as tabelas da aplicação, abra o SQL Editor no painel do Supabase e execute `supabase/schema.sql`.
 
 ## Publicar na Vercel
@@ -48,7 +48,7 @@ Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e preencha
 ## Verificação e limites atuais
 
 - Confirme que o deployment da Vercel concluiu e abra a URL de produção.
-- No Supabase, configure a URL de redirecionamento de confirmação de e-mail para a URL da aplicação seguida de `/auth/callback` (por exemplo, `http://localhost:3000/auth/callback` em desenvolvimento).
+- No Supabase, em **Authentication > URL Configuration**, permita a URL da aplicação seguida de `/auth/callback` para confirmação de e-mail e redefinição de senha (por exemplo, `http://localhost:3000/auth/callback` em desenvolvimento e a URL equivalente em produção).
 - Algumas telas ainda usam dados locais/de demonstração. Antes de armazenar dados reais, implemente as consultas e migrações necessárias e habilite RLS com políticas específicas para cada tabela.
 - Não use dados operacionais reais até a persistência e as políticas RLS estarem concluídas.
 
