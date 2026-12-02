@@ -461,7 +461,6 @@ export default function FormularioCaldeira() {
                 error={errosTecnicos?.formaConstrutiva?.message}
               />
             </div>
-            {/* TODO: confirmar se a forma construtiva dos dados técnicos deve permanecer duplicada. */}
           </section>
 
           <section
@@ -498,7 +497,6 @@ export default function FormularioCaldeira() {
           </section>
         </div>
 
-        {/* TODO: confirmar se Vapor Gerado e Natureza do Vapor Gerado são campos distintos. */}
         {feedback && (
           <p
             role={feedback.tipo === "erro" ? "alert" : "status"}

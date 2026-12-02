@@ -2,6 +2,57 @@ import { NextResponse, type NextRequest } from "next/server";
 import { caracterizacaoCaldeiraSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
+export async function GET() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return NextResponse.json(
+      { error: "Você precisa entrar no sistema antes de consultar." },
+      { status: 401, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("caldeiras")
+    .select(
+      "id, descricao_curta, numero_equipamento, pmta, proxima_inspecao, expectativa_vida_anos, classe_conservacao, fabricante_nome, data_inicio_operacao, pressao_nominal_trabalho, local"
+    )
+    .eq("owner_id", user.id)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error("Boiler query failed.");
+    return NextResponse.json(
+      { error: "Não foi possível consultar as caldeiras." },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const caldeiras = (data ?? []).map((item) => ({
+    id: item.id,
+    nome: item.descricao_curta || item.numero_equipamento,
+    pmtaBar: Number(item.pmta ?? 0),
+    proximaInspecao: item.proxima_inspecao ?? "",
+    expectativaVidaAnos: Number(item.expectativa_vida_anos ?? 0),
+    classe: Number(item.classe_conservacao ?? 1),
+    fabricante: item.fabricante_nome ?? undefined,
+    anoFabricacao: item.data_inicio_operacao
+      ? Number(String(item.data_inicio_operacao).slice(0, 4))
+      : undefined,
+    pressaoOperacaoBar: Number(item.pressao_nominal_trabalho ?? 0),
+    local: item.local ?? undefined,
+  }));
+
+  return NextResponse.json(
+    { caldeiras },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
 export async function POST(request: NextRequest) {
   let payload: unknown;
   try {

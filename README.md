@@ -106,3 +106,24 @@ lib/supabase/           clientes Supabase para navegador e servidor
 lib/schemas.ts          validação de dados com Zod
 lib/caldeira-dados.ts   dados locais de demonstração
 ```
+
+## Minhas Caldeiras e regiões
+
+A tela `/minhas-caldeiras` possui tabela responsiva, filtros, ordenação por
+classe, personalização de colunas com arrastar e soltar, exportação CSV e
+impressão/PDF pelo navegador. Ao abrir uma região, o botão leva para
+`/caldeiras/[id]/regioes`.
+
+Antes de publicar os dados reais no Supabase:
+
+1. Execute `supabase/migrations/20261202_minhas_caldeiras.sql` no SQL Editor
+   do projeto.
+2. Revise os registros de `conservation_classes`; a migração cria valores
+   iniciais sugeridos e utiliza RLS.
+3. Cadastre regiões em `caldeira_regioes`. Cada região pertence a uma
+   `caldeira` do mesmo usuário.
+4. As preferências da tabela são gravadas em `user_table_preferences`,
+   protegidas por RLS por `user_id`.
+5. O arquivo `supabase/seed.sql` contém um modelo opcional de seed; substitua
+   o UUID e descomente o bloco antes de usá-lo. O modo de demonstração usa
+   cinco caldeiras locais, incluindo CR-3.

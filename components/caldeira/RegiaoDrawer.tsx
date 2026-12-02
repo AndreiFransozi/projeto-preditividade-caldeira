@@ -31,6 +31,12 @@ export default function RegiaoDrawer({
         }).format(valor);
   const formatarEspessura = (valor: number | undefined) =>
     valor === undefined ? "Não informado" : `${formatarNumero(valor)} mm`;
+  const formatarData = (valor: string | undefined) => {
+    if (!valor) return "Não informada";
+    const data = new Date(valor);
+    if (!Number.isFinite(data.getTime())) return "Não informada";
+    return new Intl.DateTimeFormat("pt-BR").format(data);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -110,6 +116,32 @@ export default function RegiaoDrawer({
             </h3>
             <p className="mt-1 text-white">
               {formatarNumero(regiao.vidaRemanescenteAnos)} anos
+            </p>
+          </div>
+
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-lg bg-slate-900 p-4">
+              <dt className="text-xs text-slate-400">Taxa de desgaste</dt>
+              <dd className="mt-1 text-white">
+                {regiao.taxaDesgasteMmAno === undefined
+                  ? "Não informada"
+                  : `${formatarNumero(regiao.taxaDesgasteMmAno)} mm/ano`}
+              </dd>
+            </div>
+            <div className="rounded-lg bg-slate-900 p-4">
+              <dt className="text-xs text-slate-400">Última inspeção</dt>
+              <dd className="mt-1 text-white">
+                {formatarData(regiao.ultimaInspecao)}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="rounded-lg bg-slate-900 p-4">
+            <h3 className="text-sm font-semibold text-slate-300">
+              Observações
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-slate-200">
+              {regiao.observacoes ?? "Nenhuma observação informada."}
             </p>
           </div>
 

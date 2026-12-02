@@ -53,7 +53,7 @@ export const categoriasNr13 = [
 
 export const formasConstrutivasCaldeira = [
   "Flamotubular",
-  "Aquotubular",
+  "Aquatubular",
   "Mista",
   "Elétrica",
 ] as const;
