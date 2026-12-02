@@ -4,6 +4,8 @@ Aplicação de monitoramento preditivo de caldeiras construída com Next.js App 
 
 Requisito de execução: Node.js 22 ou superior.
 
+> **Modo de demonstração temporário:** as páginas estão acessíveis sem login para facilitar a revisão visual. As APIs de dados e atualização de senha ainda exigem autenticação. Reative as proteções antes de usar dados reais ou manter o app publicado.
+
 ## Executar localmente
 
 ```powershell
