@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { passwordResetSchema } from "@/lib/password-reset-schema";
 import {
   PASSWORD_RECOVERY_COOKIE,
   PASSWORD_RECOVERY_COOKIE_OPTIONS,
@@ -36,12 +38,15 @@ export async function POST(request: NextRequest) {
     companyName?: unknown;
   };
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const passwordValidation = passwordResetSchema.safeParse({
+    password,
+    confirmPassword: password,
+  });
 
   if (
     typeof email !== "string" ||
-    !email.trim() ||
-    typeof password !== "string" ||
-    !password ||
+    !z.string().trim().email().safeParse(email).success ||
+    !passwordValidation.success ||
     !siteUrl
   ) {
     return jsonResponse(
@@ -53,7 +58,7 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
-    password,
+    password: passwordValidation.data.password,
     options: {
       emailRedirectTo: `${siteUrl.replace(/\/$/, "")}/auth/callback`,
       data: {

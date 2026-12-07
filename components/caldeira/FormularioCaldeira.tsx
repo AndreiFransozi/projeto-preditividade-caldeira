@@ -246,7 +246,7 @@ export default function FormularioCaldeira() {
 
       setFeedback({
         tipo: "sucesso",
-        mensagem: "Caldeira salva no Supabase com sucesso.",
+        mensagem: "Caldeira salva com sucesso.",
       });
     } catch (error) {
       setFeedback({

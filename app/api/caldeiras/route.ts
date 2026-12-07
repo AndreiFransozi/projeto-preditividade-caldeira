@@ -1,4 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { connectDB } from "@/lib/mongodb";
+import { mapMongoRegiao } from "@/lib/mongodb-mappers";
+import type {
+  CaldeiraDocument,
+  CaldeiraRegiaoDocument,
+} from "@/lib/mongodb-types";
 import { caracterizacaoCaldeiraSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,41 +23,55 @@ export async function GET() {
     );
   }
 
-  const { data, error } = await supabase
-    .from("caldeiras")
-    .select(
-      "id, descricao_curta, numero_equipamento, pmta, proxima_inspecao, expectativa_vida_anos, classe_conservacao, fabricante_nome, data_inicio_operacao, pressao_nominal_trabalho, local"
-    )
-    .eq("owner_id", user.id)
-    .order("created_at", { ascending: true });
+  try {
+    const database = await connectDB();
+    const [data, regioes] = await Promise.all([
+      database
+        .collection<CaldeiraDocument>("caldeiras")
+        .find({ owner_id: user.id })
+        .sort({ created_at: 1 })
+        .toArray(),
+      database
+        .collection<CaldeiraRegiaoDocument>("caldeira_regioes")
+        .find({ owner_id: user.id })
+        .toArray(),
+    ]);
+    const regioesPorCaldeira = new Map<string, CaldeiraRegiaoDocument[]>();
+    for (const regiao of regioes) {
+      const lista = regioesPorCaldeira.get(regiao.caldeira_id) ?? [];
+      lista.push(regiao);
+      regioesPorCaldeira.set(regiao.caldeira_id, lista);
+    }
 
-  if (error) {
-    console.error("Boiler query failed.");
+    const caldeiras = data.map((item) => ({
+      id: item.id,
+      nome: item.descricao_curta || item.numero_equipamento,
+      pmtaBar: Number(item.pmta ?? 0),
+      proximaInspecao: item.proxima_inspecao ?? "",
+      expectativaVidaAnos: Number(item.expectativa_vida_anos ?? 0),
+      classe: Number(item.classe_conservacao ?? 1),
+      fabricante: item.fabricante_nome ?? undefined,
+      anoFabricacao:
+        item.ano_fabricacao ??
+        (item.data_inicio_operacao
+          ? Number(String(item.data_inicio_operacao).slice(0, 4))
+          : undefined),
+      pressaoOperacaoBar: Number(item.pressao_nominal_trabalho ?? 0),
+      local: item.local ?? undefined,
+      regioes: (regioesPorCaldeira.get(item.id) ?? []).map(mapMongoRegiao),
+    }));
+
+    return NextResponse.json(
+      { caldeiras },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (error) {
+    console.error("MongoDB boiler query failed.", error);
     return NextResponse.json(
       { error: "Não foi possível consultar as caldeiras." },
       { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
-
-  const caldeiras = (data ?? []).map((item) => ({
-    id: item.id,
-    nome: item.descricao_curta || item.numero_equipamento,
-    pmtaBar: Number(item.pmta ?? 0),
-    proximaInspecao: item.proxima_inspecao ?? "",
-    expectativaVidaAnos: Number(item.expectativa_vida_anos ?? 0),
-    classe: Number(item.classe_conservacao ?? 1),
-    fabricante: item.fabricante_nome ?? undefined,
-    anoFabricacao: item.data_inicio_operacao
-      ? Number(String(item.data_inicio_operacao).slice(0, 4))
-      : undefined,
-    pressaoOperacaoBar: Number(item.pressao_nominal_trabalho ?? 0),
-    local: item.local ?? undefined,
-  }));
-
-  return NextResponse.json(
-    { caldeiras },
-    { headers: { "Cache-Control": "no-store" } }
-  );
 }
 
 export async function POST(request: NextRequest) {
@@ -86,85 +107,74 @@ export async function POST(request: NextRequest) {
   }
 
   const dados = validation.data;
-  const { data: caldeira, error: caldeiraError } = await supabase
-    .from("caldeiras")
-    .insert({
-      owner_id: user.id,
-      proprietario_id: null,
-      responsavel_id: null,
-      descricao_curta: dados.identificacao.descricaoCurta,
-      numero_equipamento: dados.identificacao.numeroEquipamento,
-      descricao_equipamento: dados.identificacao.descricaoEquipamento,
-      numero_posicao_operacional:
-        dados.identificacao.numeroPosicaoOperacional,
-      descricao_posicao: dados.identificacao.descricaoPosicao,
-      categoria_nr13: dados.identificacao.categoriaNr13,
-      data_inicio_operacao: dados.identificacao.dataInicioOperacao,
-      fabricante_nome: dados.fabricante.nome,
-      fabricante_modelo: dados.fabricante.modelo,
-      numero_serie: dados.fabricante.numeroSerie,
-      numero_ordem_fabricacao: dados.fabricante.numeroOrdemFabricacao,
-      forma_construtiva_fabricante: dados.fabricante.formaConstrutiva,
-      vapor_gerado: dados.fabricante.vaporGerado,
-      capacidade_geracao_vapor: dados.dadosTecnicos.capacidadeGeracaoVapor,
-      capacidade_queima_solidos: dados.dadosTecnicos.capacidadeQueimaSolidos,
-      pmta: dados.dadosTecnicos.pmta,
-      pressao_nominal_trabalho: dados.dadosTecnicos.pressaoNominalTrabalho,
-      pressao_saida_vapor: dados.dadosTecnicos.pressaoSaidaVapor,
-      temperatura_vapor_processo: dados.dadosTecnicos.temperaturaVaporProcesso,
-      natureza_vapor_gerado: dados.dadosTecnicos.naturezaVaporGerado,
-      superficie_aquecimento: dados.dadosTecnicos.superficieAquecimento,
-      forma_construtiva_dados_tecnicos:
-        dados.dadosTecnicos.formaConstrutiva,
-    })
-    .select("id")
-    .single();
+  const combustiveis = [
+    dados.combustiveis.principal,
+    dados.combustiveis.auxiliar1,
+    dados.combustiveis.auxiliar2,
+  ].filter(Boolean);
+  const agora = new Date().toISOString();
+  const caldeira: CaldeiraDocument = {
+    id: randomUUID(),
+    owner_id: user.id,
+    proprietario_id: null,
+    responsavel_id: null,
+    descricao_curta: dados.identificacao.descricaoCurta,
+    numero_equipamento: dados.identificacao.numeroEquipamento,
+    descricao_equipamento: dados.identificacao.descricaoEquipamento,
+    numero_posicao_operacional: dados.identificacao.numeroPosicaoOperacional,
+    descricao_posicao: dados.identificacao.descricaoPosicao,
+    categoria_nr13: dados.identificacao.categoriaNr13,
+    data_inicio_operacao: dados.identificacao.dataInicioOperacao,
+    fabricante_nome: dados.fabricante.nome,
+    fabricante_modelo: dados.fabricante.modelo,
+    numero_serie: dados.fabricante.numeroSerie,
+    numero_ordem_fabricacao: dados.fabricante.numeroOrdemFabricacao,
+    forma_construtiva_fabricante: dados.fabricante.formaConstrutiva,
+    vapor_gerado: dados.fabricante.vaporGerado,
+    capacidade_geracao_vapor: dados.dadosTecnicos.capacidadeGeracaoVapor,
+    capacidade_queima_solidos: dados.dadosTecnicos.capacidadeQueimaSolidos,
+    pmta: dados.dadosTecnicos.pmta,
+    pressao_nominal_trabalho: dados.dadosTecnicos.pressaoNominalTrabalho,
+    pressao_saida_vapor: dados.dadosTecnicos.pressaoSaidaVapor,
+    temperatura_vapor_processo: dados.dadosTecnicos.temperaturaVaporProcesso,
+    natureza_vapor_gerado: dados.dadosTecnicos.naturezaVaporGerado,
+    superficie_aquecimento: dados.dadosTecnicos.superficieAquecimento,
+    forma_construtiva_dados_tecnicos:
+      dados.dadosTecnicos.formaConstrutiva,
+    combustiveis: combustiveis.map((tipo, indice) => ({
+      tipo,
+      principal: indice === 0,
+      posicao: indice + 1,
+    })),
+    created_at: agora,
+    updated_at: agora,
+  };
 
-  if (caldeiraError || !caldeira) {
-    console.error("Caldeira insert failed.");
+  try {
+    const database = await connectDB();
+    await database.collection<CaldeiraDocument>("caldeiras").insertOne(caldeira);
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
+    ) {
+      return NextResponse.json(
+        { error: "Já existe uma caldeira com este número de equipamento." },
+        { status: 409, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    console.error("MongoDB boiler insert failed.", error);
     return NextResponse.json(
       { error: "Não foi possível salvar a caldeira." },
       { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
 
-  const combustiveis = [
-    dados.combustiveis.principal,
-    dados.combustiveis.auxiliar1,
-    dados.combustiveis.auxiliar2,
-  ].filter(Boolean);
-
-  if (combustiveis.length > 0) {
-    const { error: combustiveisError } = await supabase
-      .from("caldeira_combustiveis")
-      .insert(
-        combustiveis.map((tipo, indice) => ({
-          caldeira_id: caldeira.id,
-          tipo,
-          principal: indice === 0,
-          posicao: indice + 1,
-        }))
-      );
-
-    if (combustiveisError) {
-      const { error: rollbackError } = await supabase
-        .from("caldeiras")
-        .delete()
-        .eq("id", caldeira.id)
-        .eq("owner_id", user.id);
-      if (rollbackError) {
-        console.error("Caldeira rollback failed.");
-      }
-      console.error("Boiler fuel insert failed.");
-      return NextResponse.json(
-        { error: "Não foi possível salvar a caldeira." },
-        { status: 500, headers: { "Cache-Control": "no-store" } }
-      );
-    }
-  }
-
   return NextResponse.json(
     { success: true },
-    { headers: { "Cache-Control": "no-store" } }
+    { status: 201, headers: { "Cache-Control": "no-store" } }
   );
 }

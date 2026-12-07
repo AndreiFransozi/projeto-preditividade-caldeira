@@ -1,13 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ClasseConservacaoBadge from "@/components/caldeira/ClasseConservacaoBadge";
 import LegendaClassesConservacao from "@/components/caldeira/LegendaClassesConservacao";
 import RegiaoDrawer from "@/components/caldeira/RegiaoDrawer";
 import {
-  getMinhasCaldeiras,
-  getRegioesRankeadas,
   rankearRegioes,
   type CaldeiraResumo,
   type RegiaoCaldeira,
@@ -83,10 +81,11 @@ function diasAteInspecao(valor: string) {
 
 export default function MinhasCaldeiras() {
   const router = useRouter();
-  const [caldeiras, setCaldeiras] = useState<CaldeiraResumo[]>(getMinhasCaldeiras());
+  const [caldeiras, setCaldeiras] = useState<CaldeiraResumo[]>([]);
   const [config, setConfig] = useState<ConfiguracaoTabela>(configuracaoInicial);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const preferenciasCarregadas = useRef(false);
   const [arrastando, setArrastando] = useState<ColunaId | null>(null);
   const [regiaoSelecionada, setRegiaoSelecionada] = useState<RegiaoCaldeira | null>(null);
   const [caldeiraSelecionada, setCaldeiraSelecionada] = useState<CaldeiraResumo | null>(null);
@@ -99,10 +98,13 @@ export default function MinhasCaldeiras() {
         const resposta = await fetch("/api/caldeiras", { cache: "no-store" });
         if (resposta.ok) {
           const dados = await resposta.json();
-          if (!cancelado && Array.isArray(dados.caldeiras) && dados.caldeiras.length) {
+          if (!cancelado && Array.isArray(dados.caldeiras)) {
             setCaldeiras(dados.caldeiras);
           }
-        } else if (resposta.status !== 401) {
+        } else if (resposta.status === 401) {
+          router.replace("/login");
+          return;
+        } else {
           throw new Error("Não foi possível consultar as caldeiras.");
         }
 
@@ -116,8 +118,14 @@ export default function MinhasCaldeiras() {
           if (!cancelado && configSalva) {
             setConfig((atual) => ({ ...atual, ...configSalva }));
           }
+        } else if (preferenciaResposta.status === 401) {
+          router.replace("/login");
+          return;
+        } else {
+          throw new Error("Não foi possível consultar as preferências.");
         }
 
+        preferenciasCarregadas.current = true;
         if (!cancelado) setErro(null);
       } catch (erroCarregamento) {
         if (!cancelado) {
@@ -136,21 +144,41 @@ export default function MinhasCaldeiras() {
     return () => {
       cancelado = true;
     };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
+    if (!preferenciasCarregadas.current) return;
     const timer = window.setTimeout(() => {
-      fetch("/api/preferencias-tabela", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          viewKey: "minhas-caldeiras",
-          config,
-        }),
-      }).catch(() => undefined);
+      async function salvarPreferencias() {
+        try {
+          const response = await fetch("/api/preferencias-tabela", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              viewKey: "minhas-caldeiras",
+              config,
+            }),
+          });
+          if (response.status === 401) {
+            router.replace("/login");
+            return;
+          }
+          if (!response.ok) {
+            throw new Error("Não foi possível salvar as preferências.");
+          }
+        } catch (saveError) {
+          setErro(
+            saveError instanceof Error
+              ? saveError.message
+              : "Não foi possível salvar as preferências."
+          );
+        }
+      }
+
+      void salvarPreferencias();
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [config]);
+  }, [config, router]);
 
   const caldeirasFiltradas = useMemo(() => {
     let resultado = [...caldeiras];
@@ -201,7 +229,7 @@ export default function MinhasCaldeiras() {
   }
 
   function valorExportavel(caldeira: CaldeiraResumo, id: ColunaId, indice: number) {
-    const regiao = rankearRegioes(getRegioesRankeadas(caldeira.id))[0];
+    const regiao = rankearRegioes(caldeira.regioes ?? [])[0];
     switch (id) {
       case "item": return indice + 1;
       case "nome": return caldeira.nome;
@@ -236,7 +264,7 @@ export default function MinhasCaldeiras() {
   }
 
   function abrirDetalhes(caldeira: CaldeiraResumo) {
-    const regiao = rankearRegioes(getRegioesRankeadas(caldeira.id))[0] ?? null;
+    const regiao = rankearRegioes(caldeira.regioes ?? [])[0] ?? null;
     setCaldeiraSelecionada(caldeira);
     setRegiaoSelecionada(regiao);
   }
@@ -367,7 +395,7 @@ export default function MinhasCaldeiras() {
               </thead>
               <tbody className="divide-y divide-slate-700 text-slate-200">
                 {caldeirasFiltradas.map((caldeira, indice) => {
-                  const regioes = rankearRegioes(getRegioesRankeadas(caldeira.id));
+                  const regioes = rankearRegioes(caldeira.regioes ?? []);
                   const regiao = regioes[0];
                   const dias = diasAteInspecao(caldeira.proximaInspecao);
                   const vencidaOuProxima = dias < 0 || dias <= 90;

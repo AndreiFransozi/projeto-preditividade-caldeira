@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { connectDB } from "@/lib/mongodb";
+import type { UserTablePreferenceDocument } from "@/lib/mongodb-types";
 import { createClient } from "@/lib/supabase/server";
 
 const configuracaoSchema = z.object({
@@ -22,22 +24,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
-  const { data, error } = await supabase
-    .from("user_table_preferences")
-    .select("config")
-    .eq("user_id", user.id)
-    .eq("view_key", viewKey)
-    .maybeSingle();
+  try {
+    const database = await connectDB();
+    const data = await database
+      .collection<UserTablePreferenceDocument>("user_table_preferences")
+      .findOne({ user_id: user.id, view_key: viewKey });
 
-  if (error) {
-    console.error("Table preference query failed.");
+    return NextResponse.json(
+      { config: data?.config ?? null },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (error) {
+    console.error("MongoDB table preference query failed.", error);
     return NextResponse.json(
       { error: "Não foi possível consultar as preferências." },
       { status: 500 }
     );
   }
-
-  return NextResponse.json({ config: data?.config ?? null });
 }
 
 export async function PUT(request: NextRequest) {
@@ -62,18 +65,26 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
-  const { error } = await supabase.from("user_table_preferences").upsert(
-    {
-      user_id: user.id,
-      view_key: validation.data.viewKey,
-      config: validation.data.config,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id,view_key" }
-  );
-
-  if (error) {
-    console.error("Table preference update failed.");
+  try {
+    const database = await connectDB();
+    await database
+      .collection<UserTablePreferenceDocument>("user_table_preferences")
+      .updateOne(
+        { user_id: user.id, view_key: validation.data.viewKey },
+        {
+          $set: {
+            config: validation.data.config,
+            updated_at: new Date().toISOString(),
+          },
+          $setOnInsert: {
+            user_id: user.id,
+            view_key: validation.data.viewKey,
+          },
+        },
+        { upsert: true }
+      );
+  } catch (error) {
+    console.error("MongoDB table preference update failed.", error);
     return NextResponse.json(
       { error: "Não foi possível salvar as preferências." },
       { status: 500 }

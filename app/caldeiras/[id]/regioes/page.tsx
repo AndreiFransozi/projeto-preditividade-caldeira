@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import ClasseConservacaoBadge from "@/components/caldeira/ClasseConservacaoBadge";
 import {
-  getMinhasCaldeiras,
-  getRegioesRankeadas,
   rankearRegioes,
   type RegiaoCaldeira,
 } from "@/lib/caldeira-dados";
@@ -27,14 +25,10 @@ function formatarData(valor: string | undefined) {
 
 export default function RegioesCaldeiraPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
-  const caldeiraLocal = getMinhasCaldeiras().find((caldeira) => caldeira.id === id);
-  const [nomeCaldeira, setNomeCaldeira] = useState(
-    caldeiraLocal?.nome ?? "Caldeira"
-  );
-  const [regioes, setRegioes] = useState<RegiaoCaldeira[]>(
-    getRegioesRankeadas(id)
-  );
+  const [nomeCaldeira, setNomeCaldeira] = useState("Caldeira");
+  const [regioes, setRegioes] = useState<RegiaoCaldeira[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -52,7 +46,8 @@ export default function RegioesCaldeiraPage() {
             setRegioes(dados.regioes);
           }
         } else if (resposta.status === 401) {
-          // Mantém os dados locais usados pelo modo de visualização.
+          router.replace("/login");
+          return;
         } else {
           throw new Error("Não foi possível carregar as regiões.");
         }
@@ -72,7 +67,7 @@ export default function RegioesCaldeiraPage() {
     return () => {
       cancelado = true;
     };
-  }, [id]);
+  }, [id, router]);
 
   const ranking = useMemo(() => rankearRegioes(regioes), [regioes]);
 

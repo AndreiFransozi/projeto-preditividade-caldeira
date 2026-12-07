@@ -14,7 +14,9 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
-      const response = NextResponse.redirect(new URL("/dashboard", origin));
+      const response = NextResponse.redirect(
+        new URL("/minhas-caldeiras", origin)
+      );
       response.headers.set("Cache-Control", "no-store");
       response.cookies.set(PASSWORD_RECOVERY_COOKIE, "", {
         ...PASSWORD_RECOVERY_COOKIE_OPTIONS,

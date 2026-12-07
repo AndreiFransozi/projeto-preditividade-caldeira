@@ -11,6 +11,7 @@ export interface CaldeiraResumo {
   anoFabricacao?: number;
   pressaoOperacaoBar?: number;
   local?: string;
+  regioes?: RegiaoCaldeira[];
 }
 
 export interface RegiaoCaldeira {
@@ -18,7 +19,7 @@ export interface RegiaoCaldeira {
   nome: string;
   codigo?: string;
   classe: ClasseConservacao;
-  criticidade: number;
+  criticidade?: number;
   espessuraAtualMm?: number;
   espessuraMinimaMm?: number;
   taxaDesgasteMmAno?: number;
@@ -218,6 +219,6 @@ export function getRegioesRankeadas(
   caldeiraId: string
 ): RegiaoCaldeira[] {
   return [...(regioesPorCaldeira[caldeiraId] ?? [])].sort(
-    (a, b) => b.criticidade - a.criticidade
+    (a, b) => (b.criticidade ?? 0) - (a.criticidade ?? 0)
   );
 }
