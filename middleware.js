@@ -61,6 +61,18 @@ export async function middleware(request) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (user && pathname.startsWith("/admin")) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (!["ceo", "dev"].includes(profile?.role)) {
+      return redirect(request, "/minhas-caldeiras", refreshedCookies);
+    }
+  }
+
   if (user && (pathname === "/" || pathname === "/login" || pathname === "/cadastro")) {
     return redirect(request, "/minhas-caldeiras", refreshedCookies);
   }

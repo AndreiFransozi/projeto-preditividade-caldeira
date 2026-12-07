@@ -6,7 +6,7 @@ import type {
   CaldeiraDocument,
   CaldeiraLogDocument,
 } from "@/lib/mongodb-types";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUserWithRole, isElevatedRole } from "@/lib/auth/roles";
 
 const leituraSchema = z.object({
   temperatura: z.number().finite(),
@@ -23,21 +23,19 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase: _supabase, user, role } = await getCurrentUserWithRole();
 
-  if (authError || !user) {
+  if (!user) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
   try {
     const database = await connectDB();
+    const elevated = isElevatedRole(role);
+    const caldeiraFilter = elevated ? { id } : { id, owner_id: user.id };
     const caldeira = await database
       .collection<CaldeiraDocument>("caldeiras")
-      .findOne({ id, owner_id: user.id });
+      .findOne(caldeiraFilter);
 
     if (!caldeira) {
       return NextResponse.json(
@@ -48,7 +46,7 @@ export async function GET(
 
     const leituras = await database
       .collection<CaldeiraLogDocument>("caldeira_logs")
-      .find({ caldeira_id: id, owner_id: user.id })
+      .find(elevated ? { caldeira_id: id } : { caldeira_id: id, owner_id: user.id })
       .sort({ registrado_em: -1 })
       .limit(100)
       .toArray();
@@ -95,21 +93,20 @@ export async function POST(
     return NextResponse.json({ error: "Dados de leitura inválidos." }, { status: 400 });
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase: _supabase, user, role } = await getCurrentUserWithRole();
 
-  if (authError || !user) {
+  if (!user) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
   try {
     const database = await connectDB();
+    const caldeiraFilter = isElevatedRole(role)
+      ? { id }
+      : { id, owner_id: user.id };
     const caldeira = await database
       .collection<CaldeiraDocument>("caldeiras")
-      .findOne({ id, owner_id: user.id });
+      .findOne(caldeiraFilter);
 
     if (!caldeira) {
       return NextResponse.json(
@@ -121,7 +118,7 @@ export async function POST(
     const dados = validation.data;
     const leitura: CaldeiraLogDocument = {
       id: randomUUID(),
-      owner_id: user.id,
+      owner_id: caldeira.owner_id,
       caldeira_id: id,
       temperatura: dados.temperatura,
       pressao: dados.pressao,

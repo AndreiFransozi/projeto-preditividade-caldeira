@@ -8,15 +8,12 @@ import type {
 } from "@/lib/mongodb-types";
 import { caracterizacaoCaldeiraSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUserWithRole, isElevatedRole } from "@/lib/auth/roles";
 
 export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const { supabase: _supabase, user, role } = await getCurrentUserWithRole();
 
-  if (authError || !user) {
+  if (!user) {
     return NextResponse.json(
       { error: "Você precisa entrar no sistema antes de consultar." },
       { status: 401, headers: { "Cache-Control": "no-store" } }
@@ -25,15 +22,17 @@ export async function GET() {
 
   try {
     const database = await connectDB();
+    const elevated = isElevatedRole(role);
+    const ownershipFilter = elevated ? {} : { owner_id: user.id };
     const [data, regioes] = await Promise.all([
       database
         .collection<CaldeiraDocument>("caldeiras")
-        .find({ owner_id: user.id })
+        .find(ownershipFilter)
         .sort({ created_at: 1 })
         .toArray(),
       database
         .collection<CaldeiraRegiaoDocument>("caldeira_regioes")
-        .find({ owner_id: user.id })
+        .find(ownershipFilter)
         .toArray(),
     ]);
     const regioesPorCaldeira = new Map<string, CaldeiraRegiaoDocument[]>();
