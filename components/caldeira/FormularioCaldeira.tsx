@@ -8,6 +8,7 @@ import {
   type FieldPath,
 } from "react-hook-form";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import FieldError from "@/components/ui/FieldError";
 import {
   categoriasNr13,
@@ -211,6 +212,7 @@ export default function FormularioCaldeira() {
     mensagem: string;
   } | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const router = useRouter();
   const form = useForm<
     CaracterizacaoCaldeiraInput,
     unknown,
@@ -248,6 +250,8 @@ export default function FormularioCaldeira() {
         tipo: "sucesso",
         mensagem: "Caldeira salva com sucesso.",
       });
+      router.push("/minhas-caldeiras");
+      router.refresh();
     } catch (error) {
       setFeedback({
         tipo: "erro",
