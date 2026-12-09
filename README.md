@@ -74,7 +74,7 @@ O e-mail deve pertencer a um usuário já cadastrado no Supabase Auth. O servido
    | --- | --- | --- |
    | `NEXT_PUBLIC_SUPABASE_URL` | Project URL do Supabase | Pública |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chave pública anon/publishable | Pública |
-   | `NEXT_PUBLIC_SITE_URL` | URL canônica do app, sem `/` no final | Pública |
+   | `NEXT_PUBLIC_SITE_URL` | URL canônica do app, sem `/` no final (recomendado; a Vercel usa sua URL de produção/preview como fallback) | Pública |
    | `PASSWORD_RECOVERY_SECRET` | Segredo aleatório de pelo menos 32 bytes | Somente servidor |
    | `MONGODB_URI` | URI do banco de dados MongoDB | Somente servidor |
    | `MONGODB_DB` | Nome do banco (opcional se estiver na URI) | Somente servidor |
@@ -85,6 +85,7 @@ O e-mail deve pertencer a um usuário já cadastrado no Supabase Auth. O servido
 5. Clique em **Deploy**. Para mudanças futuras, faça push para o GitHub; a Vercel criará deployments automaticamente.
 6. Se alterar variáveis depois do deploy, faça **Redeploy** para que o novo build as receba.
 7. Para rodar localmente usando as variáveis cadastradas na Vercel, instale a CLI e execute `vercel link` e `vercel env pull .env.local` na raiz do projeto.
+8. Em **Supabase > Authentication > URL Configuration**, permita a URL do app seguida de `/auth/callback` em **Redirect URLs**. Para deployments Preview, permita também o padrão de domínio Preview do seu projeto Vercel.
 
 ## Configuração manual de recuperação no Supabase
 

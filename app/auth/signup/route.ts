@@ -37,7 +37,12 @@ export async function POST(request: NextRequest) {
     fullName?: unknown;
     companyName?: unknown;
   };
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const vercelHost =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
+    process.env.VERCEL_URL?.trim();
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    (vercelHost ? `https://${vercelHost}` : undefined);
   const passwordValidation = passwordResetSchema.safeParse({
     password,
     confirmPassword: password,
