@@ -32,6 +32,9 @@ Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e configur
 5. Nunca use `service_role` ou uma chave `secret` em variáveis `NEXT_PUBLIC_*`, no navegador ou em commits. `.env.local` já está no `.gitignore`. As sessões Supabase são mantidas em cookies `HttpOnly`; em produção também usam `Secure`.
 6. Login, cadastro, atualização de senha e gravações autenticadas passam por rotas server-side. Cadastros com confirmação retornam por `/auth/callback`; a recuperação usa `/auth/confirm`.
 7. Cadastros novos podem exigir confirmação por e-mail conforme as opções de **Authentication > Providers > Email** no Supabase.
+8. No **SQL Editor** do Supabase, execute `supabase/migrations/20261207_user_roles.sql`. Essa migração cria `public.profiles`, cria o perfil automaticamente para novos usuários e preenche perfis de usuários já existentes.
+
+Se o cadastro falhar, consulte os logs da função `/auth/signup` em **Vercel > Logs**; a aplicação registra o erro retornado pelo Supabase sem expor detalhes técnicos na tela.
 
 ## Configurar o MongoDB
 

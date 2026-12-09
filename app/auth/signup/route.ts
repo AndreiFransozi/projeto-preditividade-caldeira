@@ -46,12 +46,19 @@ export async function POST(request: NextRequest) {
   if (
     typeof email !== "string" ||
     !z.string().trim().email().safeParse(email).success ||
-    !passwordValidation.success ||
-    !siteUrl
+    !passwordValidation.success
   ) {
     return jsonResponse(
       { error: "Não foi possível concluir o cadastro." },
       400
+    );
+  }
+
+  if (!siteUrl) {
+    console.error("Sign-up is unavailable: NEXT_PUBLIC_SITE_URL is missing.");
+    return jsonResponse(
+      { error: "Cadastro temporariamente indisponível. Tente novamente mais tarde." },
+      500
     );
   }
 
@@ -70,9 +77,18 @@ export async function POST(request: NextRequest) {
   });
 
   if (error) {
+    console.error("Supabase sign-up failed.", {
+      code: error.code,
+      status: error.status,
+      message: error.message,
+    });
     return jsonResponse(
       { error: "Não foi possível concluir o cadastro." },
-      400
+      typeof error.status === "number" &&
+        error.status >= 400 &&
+        error.status < 600
+        ? error.status
+        : 500
     );
   }
 
