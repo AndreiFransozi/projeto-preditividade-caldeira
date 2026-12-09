@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { getSiteUrl } from "@/lib/auth/site-url";
 import { passwordResetSchema } from "@/lib/password-reset-schema";
 import {
   PASSWORD_RECOVERY_COOKIE,
@@ -37,12 +38,7 @@ export async function POST(request: NextRequest) {
     fullName?: unknown;
     companyName?: unknown;
   };
-  const vercelHost =
-    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
-    process.env.VERCEL_URL?.trim();
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    (vercelHost ? `https://${vercelHost}` : undefined);
+  const siteUrl = getSiteUrl();
   const passwordValidation = passwordResetSchema.safeParse({
     password,
     confirmPassword: password,

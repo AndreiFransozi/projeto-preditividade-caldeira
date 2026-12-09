@@ -85,7 +85,7 @@ O e-mail deve pertencer a um usuário já cadastrado no Supabase Auth. O servido
 5. Clique em **Deploy**. Para mudanças futuras, faça push para o GitHub; a Vercel criará deployments automaticamente.
 6. Se alterar variáveis depois do deploy, faça **Redeploy** para que o novo build as receba.
 7. Para rodar localmente usando as variáveis cadastradas na Vercel, instale a CLI e execute `vercel link` e `vercel env pull .env.local` na raiz do projeto.
-8. Em **Supabase > Authentication > URL Configuration**, permita a URL do app seguida de `/auth/callback` em **Redirect URLs**. Para deployments Preview, permita também o padrão de domínio Preview do seu projeto Vercel.
+8. Em **Supabase > Authentication > URL Configuration**, defina **Site URL** como o domínio de produção, por exemplo `https://preditividade-caldeira-o9gb.vercel.app`. Em **Redirect URLs**, permita `https://preditividade-caldeira-o9gb.vercel.app/auth/callback` e `https://preditividade-caldeira-o9gb.vercel.app/auth/confirm?next=/redefinir-senha`. Para deployments Preview, permita também um padrão restrito ao domínio Preview do seu projeto Vercel.
 
 ## Configuração manual de recuperação no Supabase
 

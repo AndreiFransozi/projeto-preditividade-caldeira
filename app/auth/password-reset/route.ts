@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isRecoverySecretConfigured } from "@/lib/auth/password-recovery";
+import { getSiteUrl } from "@/lib/auth/site-url";
 
 function genericResponse() {
   const response = NextResponse.json({ accepted: true }, { status: 200 });
@@ -24,9 +25,11 @@ export async function POST(request: NextRequest) {
       return genericResponse();
     }
 
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+    const siteUrl = getSiteUrl();
     if (!siteUrl) {
-      console.error("Password reset failed: NEXT_PUBLIC_SITE_URL is missing.");
+      console.error(
+        "Password reset failed: no site URL is configured or available from Vercel."
+      );
       return genericResponse();
     }
     if (!isRecoverySecretConfigured()) {
