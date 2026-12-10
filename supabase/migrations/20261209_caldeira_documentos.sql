@@ -1,3 +1,6 @@
+-- Aplicada no Supabase em 2026-12-10. Depende de 20261210183000_current_user_role_compat.sql
+-- (a função current_user_role()).
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'historico-caldeiras',
@@ -20,6 +23,8 @@ create table if not exists public.caldeira_documentos (
   tamanho bigint not null check (tamanho > 0 and tamanho <= 4194304),
   criado_em timestamptz not null default now()
 );
+create index if not exists idx_caldeira_documentos_caldeira
+  on public.caldeira_documentos(caldeira_id);
 
 alter table public.caldeira_documentos enable row level security;
 
@@ -43,6 +48,15 @@ with check (
     from public.caldeiras c
     where c.id = caldeira_id and c.owner_id = auth.uid()
   )
+);
+
+drop policy if exists caldeira_documentos_delete
+on public.caldeira_documentos;
+create policy caldeira_documentos_delete
+on public.caldeira_documentos for delete to authenticated
+using (
+  owner_id = auth.uid()
+  or public.current_user_role() in ('ceo', 'dev')
 );
 
 drop policy if exists historico_caldeiras_read
@@ -80,3 +94,5 @@ using (
   bucket_id = 'historico-caldeiras'
   and split_part(name, '/', 1) = auth.uid()::text
 );
+
+notify pgrst, 'reload schema';
