@@ -1,4 +1,13 @@
-import type { Document } from "mongodb";
+import type { Binary, Document } from "mongodb";
+
+export interface HistoricoDocumentoDocument {
+  id: string;
+  nome: string;
+  tipo: "application/pdf";
+  tamanho: number;
+  criado_em: string;
+  conteudo: Binary;
+}
 
 export interface CombustivelDocument {
   tipo: string;
@@ -40,6 +49,7 @@ export interface CaldeiraDocument extends Document {
   classe_conservacao?: number | null;
   local?: string | null;
   ano_fabricacao?: number | null;
+  historico_documentos?: HistoricoDocumentoDocument[];
   created_at: string;
   updated_at: string;
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Binary } from "mongodb";
 import { NextResponse, type NextRequest } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { mapMongoRegiao } from "@/lib/mongodb-mappers";
@@ -57,6 +58,12 @@ export async function GET() {
           : undefined),
       pressaoOperacaoBar: Number(item.pressao_nominal_trabalho ?? 0),
       local: item.local ?? undefined,
+      historicoDocumentos: (item.historico_documentos ?? []).map((documento) => ({
+        id: documento.id,
+        nome: documento.nome,
+        tamanho: documento.tamanho,
+        criadoEm: documento.criado_em,
+      })),
       regioes: (regioesPorCaldeira.get(item.id) ?? []).map(mapMongoRegiao),
     }));
 
@@ -75,8 +82,23 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   let payload: unknown;
+  let arquivoPdf: File | null = null;
   try {
-    payload = await request.json();
+    const contentType = request.headers.get("content-type") ?? "";
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const dados = formData.get("dados");
+      if (typeof dados !== "string") {
+        throw new Error("Dados da caldeira não enviados.");
+      }
+      payload = JSON.parse(dados);
+      const arquivo = formData.get("arquivo");
+      if (arquivo instanceof File) {
+        arquivoPdf = arquivo;
+      }
+    } else {
+      payload = await request.json();
+    }
   } catch {
     return NextResponse.json(
       { error: "Não foi possível validar os dados da caldeira." },
@@ -106,6 +128,34 @@ export async function POST(request: NextRequest) {
   }
 
   const dados = validation.data;
+  let historicoDocumentos: CaldeiraDocument["historico_documentos"] = [];
+  if (arquivoPdf) {
+    if (arquivoPdf.type !== "application/pdf" || !arquivoPdf.name.toLowerCase().endsWith(".pdf")) {
+      return NextResponse.json(
+        { error: "O histórico documental deve ser um arquivo PDF." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    if (arquivoPdf.size > 10 * 1024 * 1024) {
+      return NextResponse.json(
+        { error: "O arquivo PDF deve ter no máximo 10 MB." },
+        { status: 400, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    const conteudo = new Uint8Array(await arquivoPdf.arrayBuffer());
+    historicoDocumentos = [
+      {
+        id: randomUUID(),
+        nome: arquivoPdf.name,
+        tipo: "application/pdf",
+        tamanho: arquivoPdf.size,
+        criado_em: new Date().toISOString(),
+        conteudo: new Binary(conteudo),
+      },
+    ];
+  }
+
   const combustiveis = [
     dados.combustiveis.principal,
     dados.combustiveis.auxiliar1,
@@ -140,6 +190,7 @@ export async function POST(request: NextRequest) {
     superficie_aquecimento: dados.dadosTecnicos.superficieAquecimento,
     forma_construtiva_dados_tecnicos:
       dados.dadosTecnicos.formaConstrutiva,
+    historico_documentos: historicoDocumentos,
     combustiveis: combustiveis.map((tipo, indice) => ({
       tipo,
       principal: indice === 0,

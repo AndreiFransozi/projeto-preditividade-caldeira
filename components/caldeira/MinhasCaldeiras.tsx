@@ -404,7 +404,22 @@ export default function MinhasCaldeiras() {
                       {visiveis.map((id) => (
                         <td key={id} className="border border-slate-700 px-3 py-3">
                           {id === "item" && indice + 1}
-                          {id === "nome" && <span className="font-semibold text-white">{caldeira.nome}</span>}
+                          {id === "nome" && (
+                            <div className="space-y-1">
+                              <span className="block font-semibold text-white">{caldeira.nome}</span>
+                              {caldeira.historicoDocumentos?.map((documento) => (
+                                <a
+                                  key={documento.id}
+                                  href={`/api/caldeiras/${caldeira.id}/documentos/${documento.id}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="block text-xs font-medium text-sky-300 underline decoration-sky-700 underline-offset-4 hover:text-sky-200"
+                                >
+                                  PDF: {documento.nome}
+                                </a>
+                              ))}
+                            </div>
+                          )}
                           {id === "pmta" && formatarNumero(caldeira.pmtaBar)}
                           {id === "inspecao" && (
                             <span className={vencidaOuProxima ? "font-bold text-red-400" : ""}>
@@ -442,6 +457,26 @@ export default function MinhasCaldeiras() {
       {regiaoSelecionada && caldeiraSelecionada && (
         <div>
           <RegiaoDrawer regiao={regiaoSelecionada} onClose={fecharDetalhes} />
+          {caldeiraSelecionada.historicoDocumentos?.length ? (
+            <div className="fixed bottom-24 left-8 z-[60] max-w-sm rounded-xl border border-slate-700 bg-slate-950 p-4 shadow-xl">
+              <p className="text-xs font-semibold uppercase tracking-wider text-sky-300">
+                Histórico documental
+              </p>
+              <div className="mt-2 space-y-2">
+                {caldeiraSelecionada.historicoDocumentos.map((documento) => (
+                  <a
+                    key={documento.id}
+                    href={`/api/caldeiras/${caldeiraSelecionada.id}/documentos/${documento.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block text-sm font-medium text-sky-300 underline decoration-sky-700 underline-offset-4 hover:text-sky-200"
+                  >
+                    {documento.nome}
+                  </a>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <button
             type="button"
             onClick={() => router.push(`/caldeiras/${caldeiraSelecionada.id}/regioes`)}

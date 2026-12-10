@@ -11,6 +11,12 @@ export interface CaldeiraResumo {
   anoFabricacao?: number;
   pressaoOperacaoBar?: number;
   local?: string;
+  historicoDocumentos?: {
+    id: string;
+    nome: string;
+    tamanho: number;
+    criadoEm: string;
+  }[];
   regioes?: RegiaoCaldeira[];
 }
 

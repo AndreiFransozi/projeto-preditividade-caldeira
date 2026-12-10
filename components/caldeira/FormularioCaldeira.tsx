@@ -211,6 +211,7 @@ export default function FormularioCaldeira() {
     mensagem: string;
   } | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [arquivoPdf, setArquivoPdf] = useState<File | null>(null);
   const form = useForm<
     CaracterizacaoCaldeiraInput,
     unknown,
@@ -231,10 +232,22 @@ export default function FormularioCaldeira() {
     setFeedback(null);
 
     try {
+      if (arquivoPdf && arquivoPdf.type !== "application/pdf") {
+        throw new Error("Selecione um arquivo PDF.");
+      }
+      if (arquivoPdf && arquivoPdf.size > 10 * 1024 * 1024) {
+        throw new Error("O arquivo PDF deve ter no máximo 10 MB.");
+      }
+
+      const formData = new FormData();
+      formData.append("dados", JSON.stringify(form.getValues()));
+      if (arquivoPdf) {
+        formData.append("arquivo", arquivoPdf);
+      }
+
       const response = await fetch("/api/caldeiras", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form.getValues()),
+        body: formData,
       });
       const result = await response.json();
 
@@ -248,6 +261,8 @@ export default function FormularioCaldeira() {
         tipo: "sucesso",
         mensagem: "Caldeira salva com sucesso.",
       });
+      setArquivoPdf(null);
+      form.reset(valoresIniciais);
     } catch (error) {
       setFeedback({
         tipo: "erro",
@@ -263,6 +278,7 @@ export default function FormularioCaldeira() {
 
   function cancelar() {
     form.reset(valoresIniciais);
+    setArquivoPdf(null);
     setFeedback({
       tipo: "info",
       mensagem: "As alterações deste formulário foram descartadas.",
@@ -496,6 +512,35 @@ export default function FormularioCaldeira() {
             </div>
           </section>
         </div>
+
+        <section
+          aria-labelledby="historico-documental-heading"
+          className="rounded-2xl border border-slate-700 bg-slate-900/80 p-5 shadow-xl shadow-black/10"
+        >
+          <CabecalhoSecao
+            numero={5}
+            titulo="Histórico Documental"
+            id="historico-documental-heading"
+          />
+          <div>
+            <label
+              htmlFor="historico-pdf"
+              className="text-sm font-medium text-slate-200"
+            >
+              Características da caldeira em PDF
+            </label>
+            <input
+              id="historico-pdf"
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={(event) => setArquivoPdf(event.target.files?.[0] ?? null)}
+              className="mt-2 block min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100 file:mr-3 file:rounded-md file:border-0 file:bg-sky-500 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-950"
+            />
+            <p className="mt-2 text-xs text-slate-400">
+              Opcional. Informe um documento PDF com até 10 MB.
+            </p>
+          </div>
+        </section>
 
         {feedback && (
           <p
