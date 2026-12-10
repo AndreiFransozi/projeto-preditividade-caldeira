@@ -1,59 +1,61 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { connectDB } from "@/lib/mongodb";
-import type { CaldeiraDocument } from "@/lib/mongodb-types";
-import { getCurrentUserWithRole, isElevatedRole } from "@/lib/auth/roles";
+import { createClient } from "@/lib/supabase/server";
+
+const bucketHistorico = "historico-caldeiras";
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string; documentoId: string }> }
 ) {
   const { id, documentoId } = await params;
-  const { supabase: _supabase, user, role } = await getCurrentUserWithRole();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   if (!user) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
-  try {
-    const database = await connectDB();
-    const filtro = isElevatedRole(role)
-      ? { id }
-      : { id, owner_id: user.id };
-    const caldeira = await database
-      .collection<CaldeiraDocument>("caldeiras")
-      .findOne(filtro);
+  const { data: documento, error } = await supabase
+    .from("caldeira_documentos")
+    .select("nome, caminho")
+    .eq("id", documentoId)
+    .eq("caldeira_id", id)
+    .maybeSingle();
 
-    if (!caldeira) {
-      return NextResponse.json(
-        { error: "Caldeira não encontrada." },
-        { status: 404 }
-      );
-    }
-
-    const documento = caldeira.historico_documentos?.find(
-      (item) => item.id === documentoId
+  if (error) {
+    console.error("Supabase boiler document query failed.", error);
+    return NextResponse.json(
+      { error: "Não foi possível consultar o documento." },
+      { status: 500 }
     );
-    if (!documento) {
-      return NextResponse.json(
-        { error: "Documento não encontrado." },
-        { status: 404 }
-      );
-    }
+  }
+  if (!documento) {
+    return NextResponse.json(
+      { error: "Documento não encontrado." },
+      { status: 404 }
+    );
+  }
 
-    const conteudo = Buffer.from(documento.conteudo.value());
-    const nomeSeguro = documento.nome.replace(/[\r\n"]/g, "_");
-    return new NextResponse(conteudo, {
-      status: 200,
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${nomeSeguro}"`,
-        "Cache-Control": "private, no-store",
-      },
-    });
-  } catch (error) {
-    console.error("MongoDB boiler document download failed.", error);
+  const { data: arquivo, error: downloadError } = await supabase.storage
+    .from(bucketHistorico)
+    .download(documento.caminho);
+  if (downloadError || !arquivo) {
+    console.error("Supabase boiler document download failed.", downloadError);
     return NextResponse.json(
       { error: "Não foi possível carregar o documento." },
       { status: 500 }
     );
   }
+
+  const nomeSeguro = documento.nome.replace(/[\r\n"]/g, "_");
+  return new NextResponse(await arquivo.arrayBuffer(), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="${nomeSeguro}"`,
+      "Cache-Control": "private, no-store",
+    },
+  });
 }

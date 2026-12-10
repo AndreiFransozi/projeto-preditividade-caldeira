@@ -8,6 +8,7 @@ import {
   type FieldPath,
 } from "react-hook-form";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import FieldError from "@/components/ui/FieldError";
 import {
   categoriasNr13,
@@ -212,6 +213,7 @@ export default function FormularioCaldeira() {
   } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [arquivoPdf, setArquivoPdf] = useState<File | null>(null);
+  const router = useRouter();
   const form = useForm<
     CaracterizacaoCaldeiraInput,
     unknown,
@@ -235,8 +237,8 @@ export default function FormularioCaldeira() {
       if (arquivoPdf && arquivoPdf.type !== "application/pdf") {
         throw new Error("Selecione um arquivo PDF.");
       }
-      if (arquivoPdf && arquivoPdf.size > 10 * 1024 * 1024) {
-        throw new Error("O arquivo PDF deve ter no máximo 10 MB.");
+      if (arquivoPdf && arquivoPdf.size > 4 * 1024 * 1024) {
+        throw new Error("O arquivo PDF deve ter no máximo 4 MB.");
       }
 
       const formData = new FormData();
@@ -262,7 +264,8 @@ export default function FormularioCaldeira() {
         mensagem: "Caldeira salva com sucesso.",
       });
       setArquivoPdf(null);
-      form.reset(valoresIniciais);
+      router.push("/minhas-caldeiras");
+      router.refresh();
     } catch (error) {
       setFeedback({
         tipo: "erro",
@@ -537,7 +540,7 @@ export default function FormularioCaldeira() {
               className="mt-2 block min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100 file:mr-3 file:rounded-md file:border-0 file:bg-sky-500 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-950"
             />
             <p className="mt-2 text-xs text-slate-400">
-              Opcional. Informe um documento PDF com até 10 MB.
+              Opcional. Informe um documento PDF com até 4 MB.
             </p>
           </div>
         </section>

@@ -1,12 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { connectDB } from "@/lib/mongodb";
-import type {
-  CaldeiraDocument,
-  CaldeiraLogDocument,
-} from "@/lib/mongodb-types";
-import { getCurrentUserWithRole, isElevatedRole } from "@/lib/auth/roles";
+import { createClient } from "@/lib/supabase/server";
+import { mapLeitura, type LeituraRow } from "@/lib/supabase-mappers";
 
 const leituraSchema = z.object({
   temperatura: z.number().finite(),
@@ -18,62 +13,59 @@ const leituraSchema = z.object({
   riscoFalha: z.number().finite().optional(),
 });
 
+async function buscarCaldeira(id: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { supabase, user: null, caldeira: null };
+
+  // O RLS garante que só aparece caldeira que o usuário pode ver.
+  const { data: caldeira } = await supabase
+    .from("caldeiras")
+    .select("id, owner_id")
+    .eq("id", id)
+    .maybeSingle();
+
+  return { supabase, user, caldeira };
+}
+
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const { supabase: _supabase, user, role } = await getCurrentUserWithRole();
+  const { supabase, user, caldeira } = await buscarCaldeira(id);
 
   if (!user) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
-
-  try {
-    const database = await connectDB();
-    const elevated = isElevatedRole(role);
-    const caldeiraFilter = elevated ? { id } : { id, owner_id: user.id };
-    const caldeira = await database
-      .collection<CaldeiraDocument>("caldeiras")
-      .findOne(caldeiraFilter);
-
-    if (!caldeira) {
-      return NextResponse.json(
-        { error: "Caldeira não encontrada." },
-        { status: 404 }
-      );
-    }
-
-    const leituras = await database
-      .collection<CaldeiraLogDocument>("caldeira_logs")
-      .find(elevated ? { caldeira_id: id } : { caldeira_id: id, owner_id: user.id })
-      .sort({ registrado_em: -1 })
-      .limit(100)
-      .toArray();
-
+  if (!caldeira) {
     return NextResponse.json(
-      {
-        leituras: leituras.map((leitura) => ({
-          id: leitura.id,
-          caldeiraId: leitura.caldeira_id,
-          temperatura: leitura.temperatura,
-          pressao: leitura.pressao,
-          nivelAgua: leitura.nivel_agua,
-          statusOperacional: leitura.status_operacional,
-          riscoFalha: leitura.risco_falha,
-          registradoEm: leitura.registrado_em,
-          registradoPor: leitura.registrado_por,
-        })),
-      },
-      { headers: { "Cache-Control": "no-store" } }
+      { error: "Caldeira não encontrada." },
+      { status: 404 }
     );
-  } catch (error) {
-    console.error("MongoDB boiler readings query failed.", error);
+  }
+
+  const { data, error } = await supabase
+    .from("leituras")
+    .select("*")
+    .eq("caldeira_id", id)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    console.error("Supabase boiler readings query failed.", error);
     return NextResponse.json(
       { error: "Não foi possível consultar as leituras." },
       { status: 500 }
     );
   }
+
+  return NextResponse.json(
+    { leituras: ((data ?? []) as LeituraRow[]).map(mapLeitura) },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }
 
 export async function POST(
@@ -93,72 +85,43 @@ export async function POST(
     return NextResponse.json({ error: "Dados de leitura inválidos." }, { status: 400 });
   }
 
-  const { supabase: _supabase, user, role } = await getCurrentUserWithRole();
-
+  const { supabase, user, caldeira } = await buscarCaldeira(id);
   if (!user) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
+  if (!caldeira) {
+    return NextResponse.json(
+      { error: "Caldeira não encontrada." },
+      { status: 404 }
+    );
+  }
 
-  try {
-    const database = await connectDB();
-    const caldeiraFilter = isElevatedRole(role)
-      ? { id }
-      : { id, owner_id: user.id };
-    const caldeira = await database
-      .collection<CaldeiraDocument>("caldeiras")
-      .findOne(caldeiraFilter);
-
-    if (!caldeira) {
-      return NextResponse.json(
-        { error: "Caldeira não encontrada." },
-        { status: 404 }
-      );
-    }
-
-    const dados = validation.data;
-    const leitura: CaldeiraLogDocument = {
-      id: randomUUID(),
-      owner_id: caldeira.owner_id,
+  const dados = validation.data;
+  const { data, error } = await supabase
+    .from("leituras")
+    .insert({
       caldeira_id: id,
+      owner_id: caldeira.owner_id,
+      registrado_por: user.id,
       temperatura: dados.temperatura,
       pressao: dados.pressao,
-      registrado_por: user.id,
-      registrado_em: new Date().toISOString(),
-      ...(dados.nivelAgua === undefined
-        ? {}
-        : { nivel_agua: dados.nivelAgua }),
-      ...(dados.statusOperacional === undefined
-        ? {}
-        : { status_operacional: dados.statusOperacional }),
-      ...(dados.riscoFalha === undefined
-        ? {}
-        : { risco_falha: dados.riscoFalha }),
-    };
-    await database
-      .collection<CaldeiraLogDocument>("caldeira_logs")
-      .insertOne(leitura);
+      nivel_agua: dados.nivelAgua ?? null,
+      status: dados.statusOperacional ?? "normal",
+      risco_falha: dados.riscoFalha ?? null,
+    })
+    .select("*")
+    .single();
 
-    return NextResponse.json(
-      {
-        leitura: {
-          id: leitura.id,
-          caldeiraId: leitura.caldeira_id,
-          temperatura: leitura.temperatura,
-          pressao: leitura.pressao,
-          nivelAgua: leitura.nivel_agua,
-          statusOperacional: leitura.status_operacional,
-          riscoFalha: leitura.risco_falha,
-          registradoEm: leitura.registrado_em,
-          registradoPor: leitura.registrado_por,
-        },
-      },
-      { status: 201, headers: { "Cache-Control": "no-store" } }
-    );
-  } catch (error) {
-    console.error("MongoDB boiler reading insert failed.", error);
+  if (error || !data) {
+    console.error("Supabase boiler reading insert failed.", error);
     return NextResponse.json(
       { error: "Não foi possível salvar a leitura." },
       { status: 500 }
     );
   }
+
+  return NextResponse.json(
+    { leitura: mapLeitura(data as LeituraRow) },
+    { status: 201, headers: { "Cache-Control": "no-store" } }
+  );
 }

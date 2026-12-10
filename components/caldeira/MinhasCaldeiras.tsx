@@ -99,6 +99,11 @@ export default function MinhasCaldeiras() {
         if (resposta.ok) {
           const dados = await resposta.json();
           if (!cancelado && Array.isArray(dados.caldeiras)) {
+            // Primeiro acesso: sem caldeiras, vai direto para o cadastro.
+            if (dados.caldeiras.length === 0) {
+              router.replace("/caldeira");
+              return;
+            }
             setCaldeiras(dados.caldeiras);
           }
         } else if (resposta.status === 401) {
