@@ -2,6 +2,7 @@
 
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import FormularioProprietario from "@/components/caracterizacao/FormularioProprietario";
 import ResponsavelCaldeira from "@/components/caracterizacao/ResponsavelCaldeira";
 import {
@@ -10,6 +11,7 @@ import {
 } from "@/lib/schemas";
 
 export default function CaracterizacaoEquipamentoPage() {
+  const [avisoPersistencia, setAvisoPersistencia] = useState("");
   const form = useForm<CaracterizacaoFormData>({
     resolver: zodResolver(caracterizacaoSchema),
     defaultValues: {
@@ -17,18 +19,28 @@ export default function CaracterizacaoEquipamentoPage() {
         nome: "",
         endereco: "",
         cnpj: "",
+        outrasInformacoes: "",
       },
-      responsavelCaldeira: {
+      responsavelContratacao: {
         nome: "",
-        telefone: "",
+        email: "",
+        telefoneFixo: "",
+        celular: "",
+      },
+      responsavelOperacao: {
+        nome: "",
+        email: "",
+        telefoneFixo: "",
+        celular: "",
       },
     },
     mode: "onSubmit",
   });
 
-  function onSubmit(dados: CaracterizacaoFormData) {
-    console.log("Caracterização do equipamento:", dados);
-    // TODO: integrar com a API de cadastro de equipamentos.
+  function onSubmit() {
+    setAvisoPersistencia(
+      "Os dados foram validados, mas não foram salvos. O cadastro da empresa ainda não está conectado ao servidor."
+    );
   }
 
   return (
@@ -42,8 +54,8 @@ export default function CaracterizacaoEquipamentoPage() {
             Caracterização de equipamento
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">
-            Cadastre os dados do proprietário e indique a pessoa responsável pela
-            operação ou manutenção da caldeira.
+            Cadastre a empresa e os contatos responsáveis pela contratação de
+            inspeções e pela operação das caldeiras.
           </p>
         </header>
 
@@ -56,10 +68,22 @@ export default function CaracterizacaoEquipamentoPage() {
             <FormularioProprietario />
             <ResponsavelCaldeira />
 
+            {avisoPersistencia && (
+              <p
+                role="alert"
+                className="rounded-lg border border-amber-800 bg-amber-950/40 px-4 py-3 text-sm text-amber-200"
+              >
+                {avisoPersistencia}
+              </p>
+            )}
+
             <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                onClick={() => form.reset()}
+                onClick={() => {
+                  form.reset();
+                  setAvisoPersistencia("");
+                }}
                 className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-600 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-slate-400 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
                 Limpar
@@ -68,7 +92,7 @@ export default function CaracterizacaoEquipamentoPage() {
                 type="submit"
                 className="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-500 px-6 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
               >
-                Salvar
+                Validar cadastro
               </button>
             </div>
           </form>

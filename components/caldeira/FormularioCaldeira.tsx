@@ -13,6 +13,7 @@ import FieldError from "@/components/ui/FieldError";
 import {
   categoriasNr13,
   formasConstrutivasCaldeira,
+  statusCaldeira,
   tiposVaporGerado,
 } from "@/lib/constants";
 import {
@@ -30,6 +31,7 @@ const valoresIniciais: CaracterizacaoCaldeiraInput = {
     descricaoPosicao: "",
     categoriaNr13: "",
     dataInicioOperacao: "",
+    status: "",
   },
   fabricante: {
     nome: "",
@@ -37,7 +39,6 @@ const valoresIniciais: CaracterizacaoCaldeiraInput = {
     numeroSerie: "",
     numeroOrdemFabricacao: "",
     formaConstrutiva: "",
-    vaporGerado: "",
   },
   dadosTecnicos: {
     capacidadeGeracaoVapor: "",
@@ -48,7 +49,6 @@ const valoresIniciais: CaracterizacaoCaldeiraInput = {
     temperaturaVaporProcesso: "",
     naturezaVaporGerado: "",
     superficieAquecimento: "",
-    formaConstrutiva: "",
   },
   combustiveis: {
     principal: "",
@@ -151,7 +151,7 @@ function CampoSelect({
   id: string;
   label: string;
   name: FieldPath<CaracterizacaoCaldeiraInput>;
-  options: readonly string[];
+  options: readonly (string | { value: string; label: string })[];
   error?: string;
 }) {
   const { register } = useFormContext<
@@ -175,8 +175,11 @@ function CampoSelect({
       >
         <option value="">Selecione...</option>
         {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
+          <option
+            key={typeof option === "string" ? option : option.value}
+            value={typeof option === "string" ? option : option.value}
+          >
+            {typeof option === "string" ? option : option.label}
           </option>
         ))}
       </select>
@@ -359,6 +362,17 @@ export default function FormularioCaldeira() {
                 type="date"
                 error={errosIdentificacao?.dataInicioOperacao?.message}
               />
+              <CampoSelect
+                id="status-caldeira"
+                label="Status da Caldeira"
+                name="identificacao.status"
+                options={[
+                  { value: statusCaldeira[0], label: "Em Montagem" },
+                  { value: statusCaldeira[1], label: "Em Operação" },
+                  { value: statusCaldeira[2], label: "Fora de Operação" },
+                ]}
+                error={errosIdentificacao?.status?.message}
+              />
             </div>
           </section>
 
@@ -402,13 +416,6 @@ export default function FormularioCaldeira() {
                 name="fabricante.formaConstrutiva"
                 options={formasConstrutivasCaldeira}
                 error={errosFabricante?.formaConstrutiva?.message}
-              />
-              <CampoSelect
-                id="fabricante-vapor-gerado"
-                label="Vapor Gerado"
-                name="fabricante.vaporGerado"
-                options={tiposVaporGerado}
-                error={errosFabricante?.vaporGerado?.message}
               />
             </div>
           </section>
@@ -471,13 +478,6 @@ export default function FormularioCaldeira() {
                 label="Superfície de Aquecimento (m²)"
                 name="dadosTecnicos.superficieAquecimento"
                 error={errosTecnicos?.superficieAquecimento?.message}
-              />
-              <CampoSelect
-                id="dados-forma-construtiva"
-                label="Forma Construtiva"
-                name="dadosTecnicos.formaConstrutiva"
-                options={formasConstrutivasCaldeira}
-                error={errosTecnicos?.formaConstrutiva?.message}
               />
             </div>
           </section>

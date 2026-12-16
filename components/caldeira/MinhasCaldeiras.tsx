@@ -14,6 +14,7 @@ import {
 type ColunaId =
   | "item"
   | "nome"
+  | "status"
   | "pmta"
   | "inspecao"
   | "vida"
@@ -27,6 +28,7 @@ type ColunaId =
 const colunas: { id: ColunaId; titulo: string; fixa?: boolean }[] = [
   { id: "item", titulo: "Item", fixa: true },
   { id: "nome", titulo: "Minhas Caldeiras", fixa: true },
+  { id: "status", titulo: "Status" },
   { id: "pmta", titulo: "PMTA (bar)" },
   { id: "inspecao", titulo: "Próxima Inspeção (NR-13)" },
   { id: "vida", titulo: "Expectativa de Vida Calculada (anos)" },
@@ -77,6 +79,19 @@ function diasAteInspecao(valor: string) {
   hoje.setHours(0, 0, 0, 0);
   const data = new Date(`${valor.slice(0, 10)}T00:00:00.000Z`);
   return Math.ceil((data.getTime() - hoje.getTime()) / 86400000);
+}
+
+function rotuloStatus(status: CaldeiraResumo["status"]) {
+  switch (status) {
+    case "em_montagem":
+      return "Em Montagem";
+    case "em_operacao":
+      return "Em Operação";
+    case "fora_de_operacao":
+      return "Fora de Operação";
+    default:
+      return "Não informado";
+  }
 }
 
 export default function MinhasCaldeiras() {
@@ -238,6 +253,7 @@ export default function MinhasCaldeiras() {
     switch (id) {
       case "item": return indice + 1;
       case "nome": return caldeira.nome;
+      case "status": return rotuloStatus(caldeira.status);
       case "pmta": return formatarNumero(caldeira.pmtaBar);
       case "inspecao": return formatarData(caldeira.proximaInspecao);
       case "vida": return formatarNumero(caldeira.expectativaVidaAnos);
@@ -283,13 +299,31 @@ export default function MinhasCaldeiras() {
 
   return (
     <div>
-      <header className="mb-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sky-300">
-          SafeLife AI · Equipamentos
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-          Minhas Caldeiras
-        </h1>
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sky-300">
+            SafeLife AI · Equipamentos
+          </p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+            Minhas Caldeiras
+          </h1>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => router.push("/caracterizacao-inspecao")}
+            className="min-h-11 rounded-lg border border-sky-400/50 px-4 py-2 text-sm font-semibold text-sky-200 hover:bg-sky-400/10"
+          >
+            Cadastrar inspeção
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push("/caldeira")}
+            className="min-h-11 rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400"
+          >
+            + Inserir nova caldeira
+          </button>
+        </div>
       </header>
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-700 bg-slate-900/80 p-4">
@@ -425,6 +459,7 @@ export default function MinhasCaldeiras() {
                               ))}
                             </div>
                           )}
+                          {id === "status" && rotuloStatus(caldeira.status)}
                           {id === "pmta" && formatarNumero(caldeira.pmtaBar)}
                           {id === "inspecao" && (
                             <span className={vencidaOuProxima ? "font-bold text-red-400" : ""}>

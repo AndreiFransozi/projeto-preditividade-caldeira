@@ -3,6 +3,7 @@ import type { ClasseConservacao } from "@/lib/classes-conservacao";
 export interface CaldeiraResumo {
   id: string;
   nome: string;
+  status?: "em_montagem" | "em_operacao" | "fora_de_operacao";
   pmtaBar: number;
   proximaInspecao: string;
   expectativaVidaAnos: number;

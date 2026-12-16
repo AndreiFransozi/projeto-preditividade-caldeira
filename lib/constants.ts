@@ -45,20 +45,29 @@ export const tiposCaldeira = [
   "mista",
 ] as const;
 
+export const tiposCaldeiraMvp = ["aquatubular"] as const;
+
 export const categoriasNr13 = [
   "A – Recuperação de Álcalis",
   "A",
-  "B",
 ] as const;
 
-export const formasConstrutivasCaldeira = [
-  "Flamotubular",
-  "Aquatubular",
-  "Mista",
-  "Elétrica",
+export const formasConstrutivasCaldeira = ["Aquatubular"] as const;
+
+export const tiposVaporGerado = ["Superaquecido"] as const;
+
+export const statusCaldeira = [
+  "em_montagem",
+  "em_operacao",
+  "fora_de_operacao",
 ] as const;
 
-export const tiposVaporGerado = ["Saturado", "Superaquecido"] as const;
+export const tiposInspecao = [
+  "inicial",
+  "regular",
+  "extraordinaria",
+  "25-anos",
+] as const;
 
 export const regioesFlamotubularesFixas = [
   { id: "camara-combustao", nome: "Câmara de combustão" },

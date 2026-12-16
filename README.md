@@ -137,6 +137,12 @@ classe, personalização de colunas com arrastar e soltar, exportação CSV e
 impressão/PDF pelo navegador. Ao abrir uma região, o botão leva para
 `/caldeiras/[id]/regioes`.
 
+O escopo atual do MVP aceita caldeiras aquatubulares, vapor superaquecido e
+categorias NR-13 A. Em bancos existentes, execute
+`supabase/migrations/20261216_status_caldeira.sql` antes de usar o cadastro e o
+status no painel. Os formulários de empresa e inspeção ainda são prévias:
+validam os dados, mas não os salvam; os PDFs da inspeção permanecem no navegador.
+
 Para a importação inicial dos dados antigos do Supabase:
 
 1. Execute `supabase/migrations/20261202_minhas_caldeiras.sql` no SQL Editor

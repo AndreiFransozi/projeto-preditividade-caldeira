@@ -4,6 +4,9 @@ import {
   formasConstrutivasCaldeira,
   tiposVaporGerado,
   tiposCaldeira,
+  tiposCaldeiraMvp,
+  statusCaldeira,
+  tiposInspecao,
   ufsCrea,
 } from "@/lib/constants";
 import {
@@ -20,15 +23,31 @@ export const caracterizacaoSchema = z.object({
     nome: z.string().trim().min(1, "Informe o nome do proprietário."),
     endereco: z.string().trim().min(1, "Informe o endereço."),
     cnpj: z.string().refine(validarCnpj, "Informe um CNPJ válido."),
-  }),
-  responsavelCaldeira: z.object({
-    funcao: z.enum(["operacao", "manutencao"], {
-      error: "Selecione Operação ou Manutenção.",
-    }),
-    nome: z.string().trim().min(1, "Informe o nome do responsável."),
-    telefone: z
+    outrasInformacoes: z
       .string()
-      .refine(validarTelefone, "Informe um telefone válido com DDD."),
+      .max(1000, "Use no máximo 1000 caracteres."),
+  }),
+  responsavelContratacao: z.object({
+    nome: z.string().trim().min(1, "Informe o nome do responsável."),
+    email: z.email("Informe um e-mail válido."),
+    telefoneFixo: z.string().refine(
+      (telefone) => !telefone || validarTelefone(telefone),
+      "Informe um telefone fixo válido com DDD."
+    ),
+    celular: z
+      .string()
+      .refine(validarTelefone, "Informe um celular válido com DDD."),
+  }),
+  responsavelOperacao: z.object({
+    nome: z.string().trim().min(1, "Informe o nome do responsável."),
+    email: z.email("Informe um e-mail válido."),
+    telefoneFixo: z.string().refine(
+      (telefone) => !telefone || validarTelefone(telefone),
+      "Informe um telefone fixo válido com DDD."
+    ),
+    celular: z
+      .string()
+      .refine(validarTelefone, "Informe um celular válido com DDD."),
   }),
 });
 
@@ -103,7 +122,7 @@ export const combustiveisDisponiveis = [
 const categoriaNr13Schema = z.enum(categoriasNr13, {
   error: "Selecione a categoria NR-13.",
 });
-const naturezaVaporSchema = z.enum(["superaquecido", "saturado"], {
+const naturezaVaporSchema = z.enum(["superaquecido"], {
   error: "Selecione a natureza do vapor",
 });
 
@@ -296,6 +315,10 @@ export const caracterizacaoCaldeiraSchema = z.object({
       "Selecione a categoria NR-13."
     ),
     dataInicioOperacao: dataIsoObrigatoria,
+    status: selecaoObrigatoria(
+      statusCaldeira,
+      "Selecione o status da caldeira."
+    ),
   }),
   fabricante: z.object({
     nome: textoObrigatorio("o nome do fabricante."),
@@ -307,10 +330,6 @@ export const caracterizacaoCaldeiraSchema = z.object({
     formaConstrutiva: selecaoObrigatoria(
       formasConstrutivasCaldeira,
       "Selecione a forma construtiva do fabricante."
-    ),
-    vaporGerado: selecaoObrigatoria(
-      tiposVaporGerado,
-      "Selecione o tipo de vapor gerado."
     ),
   }),
   dadosTecnicos: z.object({
@@ -334,10 +353,6 @@ export const caracterizacaoCaldeiraSchema = z.object({
     ),
     superficieAquecimento: numeroNaoNegativo(
       "a superfície de aquecimento."
-    ),
-    formaConstrutiva: selecaoObrigatoria(
-      formasConstrutivasCaldeira,
-      "Selecione a forma construtiva dos dados técnicos."
     ),
   }),
   combustiveis: z.object({
@@ -366,6 +381,10 @@ const tipoCaldeiraSchema = z
   .refine(
     (tipo): tipo is (typeof tiposCaldeira)[number] => tipo !== "",
     "Selecione o tipo de caldeira."
+  )
+  .refine(
+    (tipo) => tiposCaldeiraMvp.some((tipoMvp) => tipoMvp === tipo),
+    "O MVP aceita apenas caldeiras aquatubulares."
   );
 
 export const caracterizacaoRegiaoSchema = z.object({
@@ -446,11 +465,18 @@ const camposNumericosCaracterizacao = new Set<string>([
 export const inspecaoSchema = z
   .object({
     inspecao: z.object({
+      caldeiraId: z.string().trim().min(1, "Selecione a caldeira inspecionada."),
       tipoCaldeira: tipoCaldeiraSchema,
+      tipoInspecao: z
+        .union([z.enum(tiposInspecao), z.literal("")])
+        .pipe(z.enum(tiposInspecao, { error: "Selecione o tipo de inspeção." })),
       empresaInspecao: z
         .string()
         .trim()
         .min(1, "Informe a empresa de inspeção."),
+      outrasInformacoes: z
+        .string()
+        .max(1000, "Use no máximo 1000 caracteres."),
       responsavelTecnico: z
         .string()
         .trim()

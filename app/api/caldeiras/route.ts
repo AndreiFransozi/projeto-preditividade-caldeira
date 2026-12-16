@@ -46,7 +46,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from("caldeiras")
     .select(
-      "id, descricao_curta, numero_equipamento, pmta, proxima_inspecao, expectativa_vida_anos, classe_conservacao, fabricante_nome, ano_fabricacao, data_inicio_operacao, pressao_nominal_trabalho, local, caldeira_regioes(*), caldeira_documentos(*)"
+      "id, descricao_curta, numero_equipamento, status, pmta, proxima_inspecao, expectativa_vida_anos, classe_conservacao, fabricante_nome, ano_fabricacao, data_inicio_operacao, pressao_nominal_trabalho, local, caldeira_regioes(*), caldeira_documentos(*)"
     )
     .order("created_at", { ascending: true });
 
@@ -61,6 +61,7 @@ export async function GET() {
   const caldeiras = (data ?? []).map((item) => ({
     id: item.id,
     nome: item.descricao_curta || item.numero_equipamento,
+    status: item.status,
     pmtaBar: Number(item.pmta ?? 0),
     proximaInspecao: item.proxima_inspecao ?? "",
     expectativaVidaAnos: Number(item.expectativa_vida_anos ?? 0),
@@ -181,12 +182,13 @@ export async function POST(request: NextRequest) {
       descricao_posicao: dados.identificacao.descricaoPosicao,
       categoria_nr13: dados.identificacao.categoriaNr13,
       data_inicio_operacao: dados.identificacao.dataInicioOperacao,
+      status: dados.identificacao.status,
       fabricante_nome: dados.fabricante.nome,
       fabricante_modelo: dados.fabricante.modelo,
       numero_serie: dados.fabricante.numeroSerie,
       numero_ordem_fabricacao: dados.fabricante.numeroOrdemFabricacao,
       forma_construtiva_fabricante: dados.fabricante.formaConstrutiva,
-      vapor_gerado: dados.fabricante.vaporGerado,
+      vapor_gerado: dados.dadosTecnicos.naturezaVaporGerado,
       capacidade_geracao_vapor: dados.dadosTecnicos.capacidadeGeracaoVapor,
       capacidade_queima_solidos: dados.dadosTecnicos.capacidadeQueimaSolidos,
       pmta: dados.dadosTecnicos.pmta,
@@ -195,7 +197,7 @@ export async function POST(request: NextRequest) {
       temperatura_vapor_processo: dados.dadosTecnicos.temperaturaVaporProcesso,
       natureza_vapor_gerado: dados.dadosTecnicos.naturezaVaporGerado,
       superficie_aquecimento: dados.dadosTecnicos.superficieAquecimento,
-      forma_construtiva_dados_tecnicos: dados.dadosTecnicos.formaConstrutiva,
+      forma_construtiva_dados_tecnicos: dados.fabricante.formaConstrutiva,
     })
     .select("id")
     .single();

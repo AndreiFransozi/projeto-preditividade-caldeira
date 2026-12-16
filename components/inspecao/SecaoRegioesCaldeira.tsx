@@ -7,7 +7,7 @@ import {
   useWatch,
   type FieldPath,
 } from "react-hook-form";
-import { materiaisRegiao } from "@/lib/constants";
+import { materiaisRegiao, tiposCaldeiraMvp } from "@/lib/constants";
 import type { TipoCaldeira } from "@/contexts/TipoCaldeiraContext";
 import type {
   InspecaoFormData,
@@ -169,9 +169,9 @@ export default function SecaoRegioesCaldeira({
 
       {tipoDisponivelDoModelo ? (
         <p className="mb-6 rounded-lg border border-sky-400/20 bg-sky-400/5 px-4 py-3 text-sm text-sky-100">
-          Tipo de caldeira identificado no modelo:{" "}
+          Tipo de caldeira disponível no MVP:{" "}
           <strong>
-            {tipoCaldeira ? rotuloTipo[tipoCaldeira] : "Aguardando modelo"}
+            {tipoCaldeira ? rotuloTipo[tipoCaldeira] : "Aquatubular"}
           </strong>
         </p>
       ) : (
@@ -200,7 +200,7 @@ export default function SecaoRegioesCaldeira({
                   }
                 >
                   <option value="">Selecione...</option>
-                  {(["aquatubular", "flamotubular", "mista"] as const).map(
+                  {tiposCaldeiraMvp.map(
                     (tipo) => (
                       <option key={tipo} value={tipo}>
                         {rotuloTipo[tipo]}

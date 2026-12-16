@@ -26,6 +26,8 @@ export default function FormularioProprietario() {
 
   const nomeError = errors.proprietario?.nome?.message;
   const enderecoError = errors.proprietario?.endereco?.message;
+  const outrasInformacoesError =
+    errors.proprietario?.outrasInformacoes?.message;
 
   return (
     <section
@@ -40,7 +42,7 @@ export default function FormularioProprietario() {
           id="proprietario-heading"
           className="mt-1 text-xl font-semibold text-white"
         >
-          Cadastro do proprietário
+          Cadastro da empresa
         </h2>
         <p className="mt-1 text-sm text-slate-400">
           Informe os dados da empresa responsável pelo equipamento.
@@ -53,13 +55,13 @@ export default function FormularioProprietario() {
             htmlFor="proprietario-nome"
             className="text-sm font-medium text-slate-200"
           >
-            Nome <span className="text-rose-300">*</span>
+            Nome da empresa <span className="text-rose-300">*</span>
           </label>
           <input
             id="proprietario-nome"
             autoComplete="organization"
             className={inputClassName}
-            placeholder="Razão social ou nome do proprietário"
+            placeholder="Razão social"
             required
             aria-invalid={Boolean(nomeError)}
             aria-describedby={nomeError ? "proprietario-nome-error" : undefined}
@@ -127,6 +129,31 @@ export default function FormularioProprietario() {
             {...register("proprietario.endereco")}
           />
           <FieldError id="proprietario-endereco-error" message={enderecoError} />
+        </div>
+        <div className="md:col-span-2">
+          <label
+            htmlFor="proprietario-outras-informacoes"
+            className="text-sm font-medium text-slate-200"
+          >
+            Outras informações
+          </label>
+          <textarea
+            id="proprietario-outras-informacoes"
+            rows={3}
+            maxLength={1000}
+            className={inputClassName}
+            aria-invalid={Boolean(outrasInformacoesError)}
+            aria-describedby={
+              outrasInformacoesError
+                ? "proprietario-outras-informacoes-error"
+                : undefined
+            }
+            {...register("proprietario.outrasInformacoes")}
+          />
+          <FieldError
+            id="proprietario-outras-informacoes-error"
+            message={outrasInformacoesError}
+          />
         </div>
       </div>
     </section>

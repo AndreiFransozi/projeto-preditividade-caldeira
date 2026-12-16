@@ -48,6 +48,8 @@ create table if not exists public.caldeiras (
   descricao_posicao text not null,
   categoria_nr13 text not null,
   data_inicio_operacao date not null,
+  status text not null default 'em_operacao'
+    check (status in ('em_montagem', 'em_operacao', 'fora_de_operacao')),
 
   fabricante_nome text not null,
   fabricante_modelo text not null,

@@ -18,8 +18,9 @@ export default function CaldeiraPage() {
             Caracterização da Caldeira
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">
-            Preencha a identificação, os dados do fabricante, as informações
-            técnicas e os combustíveis da caldeira.
+            No MVP, o cadastro está limitado a caldeiras aquatubulares com vapor
+            superaquecido. Preencha a identificação, os dados do fabricante,
+            as informações técnicas e os combustíveis.
           </p>
         </header>
 

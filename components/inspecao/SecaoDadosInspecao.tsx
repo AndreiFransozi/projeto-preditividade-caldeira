@@ -1,20 +1,86 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Controller, useFormContext } from "react-hook-form";
 import type { InspecaoFormData, InspecaoFormInput } from "@/lib/schemas";
+import { tiposInspecao } from "@/lib/constants";
 import { formatarData } from "@/lib/utils";
 import FieldError from "@/components/ui/FieldError";
 
 const inputClassName =
   "mt-2 block w-full rounded-lg border border-slate-600 bg-slate-900 px-4 py-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 focus-visible:border-sky-400 focus-visible:ring-2 focus-visible:ring-sky-400/30";
 
+const rotulosTipoInspecao: Record<(typeof tiposInspecao)[number], string> = {
+  inicial: "Inicial",
+  regular: "Regular",
+  extraordinaria: "Extraordinária",
+  "25-anos": "25 anos",
+};
+
+interface CaldeiraOpcao {
+  id: string;
+  nome: string;
+}
+
 export default function SecaoDadosInspecao() {
+  const router = useRouter();
+  const [caldeiras, setCaldeiras] = useState<CaldeiraOpcao[]>([]);
+  const [carregandoCaldeiras, setCarregandoCaldeiras] = useState(true);
+  const [erroCaldeiras, setErroCaldeiras] = useState("");
   const {
     control,
     register,
     formState: { errors },
   } = useFormContext<InspecaoFormInput, unknown, InspecaoFormData>();
   const erros = errors.inspecao;
+
+  useEffect(() => {
+    let cancelado = false;
+
+    async function carregarCaldeiras() {
+      try {
+        const resposta = await fetch("/api/caldeiras", { cache: "no-store" });
+        if (resposta.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        const resultado = await resposta.json();
+        if (!resposta.ok) {
+          throw new Error(
+            resultado.error || "Não foi possível carregar as caldeiras."
+          );
+        }
+        if (!Array.isArray(resultado.caldeiras)) {
+          throw new Error("A resposta de caldeiras está em formato inválido.");
+        }
+        if (!cancelado) {
+          setCaldeiras(
+            resultado.caldeiras.map((caldeira: CaldeiraOpcao) => ({
+              id: caldeira.id,
+              nome: caldeira.nome,
+            }))
+          );
+          setErroCaldeiras("");
+        }
+      } catch (erroCarregamento) {
+        if (!cancelado) {
+          setErroCaldeiras(
+            erroCarregamento instanceof Error
+              ? erroCarregamento.message
+              : "Não foi possível carregar as caldeiras."
+          );
+        }
+      } finally {
+        if (!cancelado) setCarregandoCaldeiras(false);
+      }
+    }
+
+    void carregarCaldeiras();
+    return () => {
+      cancelado = true;
+    };
+  }, [router]);
 
   return (
     <section
@@ -34,6 +100,93 @@ export default function SecaoDadosInspecao() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div>
+          <label
+            htmlFor="caldeira-inspecionada"
+            className="text-sm font-medium text-slate-200"
+          >
+            Caldeira inspecionada <span className="text-rose-300">*</span>
+          </label>
+          <Controller
+            name="inspecao.caldeiraId"
+            control={control}
+            render={({ field }) => (
+              <>
+                <select
+                  {...field}
+                  id="caldeira-inspecionada"
+                  required
+                  disabled={carregandoCaldeiras || caldeiras.length === 0}
+                  className={inputClassName}
+                  aria-invalid={Boolean(erros?.caldeiraId)}
+                  aria-describedby={
+                    erros?.caldeiraId
+                      ? "caldeira-inspecionada-erro"
+                      : undefined
+                  }
+                >
+                  <option value="">
+                    {carregandoCaldeiras
+                      ? "Carregando..."
+                      : "Selecione uma caldeira..."}
+                  </option>
+                  {caldeiras.map((caldeira) => (
+                    <option key={caldeira.id} value={caldeira.id}>
+                      {caldeira.nome}
+                    </option>
+                  ))}
+                </select>
+                <FieldError
+                  id="caldeira-inspecionada-erro"
+                  message={erros?.caldeiraId?.message}
+                />
+              </>
+            )}
+          />
+          {erroCaldeiras ? (
+            <p className="mt-2 text-sm text-rose-300" role="alert">
+              {erroCaldeiras}
+            </p>
+          ) : caldeiras.length === 0 && !carregandoCaldeiras ? (
+            <p className="mt-2 text-sm text-slate-400">
+              Nenhuma caldeira cadastrada.{" "}
+              <a className="text-sky-300 underline" href="/caldeira">
+                Cadastrar caldeira
+              </a>
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label
+            htmlFor="tipo-inspecao"
+            className="text-sm font-medium text-slate-200"
+          >
+            Tipo de inspeção <span className="text-rose-300">*</span>
+          </label>
+          <select
+            id="tipo-inspecao"
+            required
+            className={inputClassName}
+            aria-invalid={Boolean(erros?.tipoInspecao)}
+            aria-describedby={
+              erros?.tipoInspecao ? "tipo-inspecao-erro" : undefined
+            }
+            {...register("inspecao.tipoInspecao")}
+          >
+            <option value="">Selecione...</option>
+            {tiposInspecao.map((tipo) => (
+              <option key={tipo} value={tipo}>
+                {rotulosTipoInspecao[tipo]}
+              </option>
+            ))}
+          </select>
+          <FieldError
+            id="tipo-inspecao-erro"
+            message={erros?.tipoInspecao?.message}
+          />
+        </div>
+
         <div>
           <label
             htmlFor="data-inspecao"
@@ -97,6 +250,31 @@ export default function SecaoDadosInspecao() {
           <FieldError
             id="numero-art-erro"
             message={erros?.numeroArt?.message}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label
+            htmlFor="outras-informacoes-inspecao"
+            className="text-sm font-medium text-slate-200"
+          >
+            Outras informações
+          </label>
+          <textarea
+            id="outras-informacoes-inspecao"
+            rows={3}
+            maxLength={1000}
+            className={inputClassName}
+            aria-invalid={Boolean(erros?.outrasInformacoes)}
+            aria-describedby={
+              erros?.outrasInformacoes
+                ? "outras-informacoes-inspecao-erro"
+                : undefined
+            }
+            {...register("inspecao.outrasInformacoes")}
+          />
+          <FieldError
+            id="outras-informacoes-inspecao-erro"
+            message={erros?.outrasInformacoes?.message}
           />
         </div>
       </div>
