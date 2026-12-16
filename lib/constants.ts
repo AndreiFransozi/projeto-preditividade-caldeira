@@ -69,6 +69,12 @@ export const tiposInspecao = [
   "25-anos",
 ] as const;
 
+export const limitesDocumentosInspecao = {
+  quantidade: 5,
+  tamanhoArquivoBytes: 4 * 1024 * 1024,
+  tamanhoTotalBytes: 10 * 1024 * 1024,
+} as const;
+
 export const regioesFlamotubularesFixas = [
   { id: "camara-combustao", nome: "Câmara de combustão" },
   { id: "camara-reversao-gases", nome: "Câmara de reversão de gases" },

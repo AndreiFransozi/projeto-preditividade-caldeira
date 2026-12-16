@@ -20,9 +20,24 @@ create table if not exists public.proprietarios (
   nome text not null,
   endereco text not null,
   cnpj text not null,
+  outras_informacoes text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (owner_id, cnpj)
+);
+
+create table if not exists public.empresa_contatos (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  proprietario_id uuid not null references public.proprietarios(id) on delete cascade,
+  funcao text not null check (funcao in ('contratacao', 'operacao')),
+  nome text not null,
+  email text not null,
+  telefone_fixo text not null default '',
+  celular text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (proprietario_id, funcao)
 );
 
 create table if not exists public.responsaveis_caldeira (
@@ -93,7 +108,10 @@ create table if not exists public.inspecoes (
   caldeira_id uuid not null references public.caldeiras(id) on delete cascade,
   owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   tipo_caldeira text not null check (tipo_caldeira in ('aquatubular', 'flamotubular', 'mista')),
+  tipo_inspecao text not null default 'regular'
+    check (tipo_inspecao in ('inicial', 'regular', 'extraordinaria', '25-anos')),
   empresa_inspecao text not null,
+  outras_informacoes text not null default '',
   responsavel_tecnico text not null,
   numero_crea_plh text not null,
   uf_crea text not null,
@@ -178,11 +196,22 @@ create table if not exists public.inspecao_secoes (
   unique (regiao_id, codigo)
 );
 
+create table if not exists public.inspecao_documentos (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  inspecao_id uuid not null references public.inspecoes(id) on delete cascade,
+  nome text not null,
+  caminho text not null unique,
+  tamanho bigint not null check (tamanho > 0 and tamanho <= 4194304),
+  criado_em timestamptz not null default now()
+);
+
 create index if not exists idx_caldeiras_owner on public.caldeiras(owner_id);
 create index if not exists idx_inspecoes_caldeira on public.inspecoes(caldeira_id);
 create index if not exists idx_inspecoes_owner on public.inspecoes(owner_id);
 create index if not exists idx_inspecao_regioes_inspecao on public.inspecao_regioes(inspecao_id);
 create index if not exists idx_inspecao_subregioes_regiao on public.inspecao_subregioes(regiao_id);
+create index if not exists idx_inspecao_documentos_inspecao on public.inspecao_documentos(inspecao_id);
 
 drop trigger if exists set_proprietarios_updated_at on public.proprietarios;
 create trigger set_proprietarios_updated_at
@@ -210,6 +239,7 @@ before update on public.inspecao_regioes
 for each row execute function public.set_updated_at();
 
 alter table public.proprietarios enable row level security;
+alter table public.empresa_contatos enable row level security;
 alter table public.responsaveis_caldeira enable row level security;
 alter table public.caldeiras enable row level security;
 alter table public.caldeira_combustiveis enable row level security;
@@ -219,12 +249,26 @@ alter table public.inspecao_inspetores enable row level security;
 alter table public.inspecao_regioes enable row level security;
 alter table public.inspecao_subregioes enable row level security;
 alter table public.inspecao_secoes enable row level security;
+alter table public.inspecao_documentos enable row level security;
 
 drop policy if exists proprietarios_owner on public.proprietarios;
 create policy proprietarios_owner on public.proprietarios
 for all to authenticated
 using (owner_id = auth.uid())
 with check (owner_id = auth.uid());
+
+drop policy if exists empresa_contatos_owner on public.empresa_contatos;
+create policy empresa_contatos_owner on public.empresa_contatos
+for all to authenticated
+using (owner_id = auth.uid())
+with check (
+  owner_id = auth.uid()
+  and exists (
+    select 1
+    from public.proprietarios p
+    where p.id = proprietario_id and p.owner_id = auth.uid()
+  )
+);
 
 drop policy if exists responsaveis_owner on public.responsaveis_caldeira;
 create policy responsaveis_owner on public.responsaveis_caldeira
@@ -341,3 +385,19 @@ with check (
     where r.id = regiao_id and i.owner_id = auth.uid()
   )
 );
+
+drop policy if exists inspecao_documentos_owner on public.inspecao_documentos;
+create policy inspecao_documentos_owner on public.inspecao_documentos
+for all to authenticated
+using (owner_id = auth.uid())
+with check (
+  owner_id = auth.uid()
+  and exists (
+    select 1
+    from public.inspecoes i
+    where i.id = inspecao_id and i.owner_id = auth.uid()
+  )
+);
+
+grant select, insert, update, delete on public.empresa_contatos to authenticated;
+grant select, insert, update, delete on public.inspecao_documentos to authenticated;

@@ -2,7 +2,8 @@
 
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import FormularioProprietario from "@/components/caracterizacao/FormularioProprietario";
 import ResponsavelCaldeira from "@/components/caracterizacao/ResponsavelCaldeira";
 import {
@@ -11,7 +12,13 @@ import {
 } from "@/lib/schemas";
 
 export default function CaracterizacaoEquipamentoPage() {
-  const [avisoPersistencia, setAvisoPersistencia] = useState("");
+  const router = useRouter();
+  const [mensagem, setMensagem] = useState<{
+    tipo: "erro" | "sucesso";
+    texto: string;
+  } | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [salvando, setSalvando] = useState(false);
   const form = useForm<CaracterizacaoFormData>({
     resolver: zodResolver(caracterizacaoSchema),
     defaultValues: {
@@ -37,10 +44,81 @@ export default function CaracterizacaoEquipamentoPage() {
     mode: "onSubmit",
   });
 
-  function onSubmit() {
-    setAvisoPersistencia(
-      "Os dados foram validados, mas não foram salvos. O cadastro da empresa ainda não está conectado ao servidor."
-    );
+  useEffect(() => {
+    let cancelado = false;
+
+    async function carregarEmpresa() {
+      try {
+        const resposta = await fetch("/api/empresa", { cache: "no-store" });
+        if (resposta.status === 401) {
+          router.replace("/login");
+          return;
+        }
+
+        const resultado = await resposta.json();
+        if (!resposta.ok) {
+          throw new Error(
+            resultado.error || "Não foi possível carregar o cadastro."
+          );
+        }
+
+        if (!cancelado && resultado.empresa) {
+          form.reset(resultado.empresa);
+        }
+      } catch (erro) {
+        if (!cancelado) {
+          setMensagem({
+            tipo: "erro",
+            texto:
+              erro instanceof Error
+                ? erro.message
+                : "Não foi possível carregar o cadastro da empresa.",
+          });
+        }
+      } finally {
+        if (!cancelado) setCarregando(false);
+      }
+    }
+
+    void carregarEmpresa();
+    return () => {
+      cancelado = true;
+    };
+  }, [form, router]);
+
+  async function onSubmit(dados: CaracterizacaoFormData) {
+    setSalvando(true);
+    setMensagem(null);
+    try {
+      const resposta = await fetch("/api/empresa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dados),
+      });
+      if (resposta.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
+      const resultado = await resposta.json();
+      if (!resposta.ok) {
+        throw new Error(resultado.error || "Não foi possível salvar.");
+      }
+      setMensagem({
+        tipo: "sucesso",
+        texto: "Cadastro da empresa e contatos salvo com sucesso.",
+      });
+    } catch (erro) {
+      setMensagem({
+        tipo: "erro",
+        texto:
+          erro instanceof Error
+            ? erro.message
+            : "Não foi possível salvar o cadastro da empresa.",
+      });
+    } finally {
+      setSalvando(false);
+    }
   }
 
   return (
@@ -65,15 +143,24 @@ export default function CaracterizacaoEquipamentoPage() {
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-5"
           >
-            <FormularioProprietario />
-            <ResponsavelCaldeira />
+            <fieldset
+              disabled={carregando || salvando}
+              className="min-w-0 space-y-5 border-0 p-0"
+            >
+              <FormularioProprietario />
+              <ResponsavelCaldeira />
+            </fieldset>
 
-            {avisoPersistencia && (
+            {mensagem && (
               <p
-                role="alert"
-                className="rounded-lg border border-amber-800 bg-amber-950/40 px-4 py-3 text-sm text-amber-200"
+                role={mensagem.tipo === "erro" ? "alert" : "status"}
+                className={`rounded-lg border px-4 py-3 text-sm ${
+                  mensagem.tipo === "erro"
+                    ? "border-rose-800 bg-rose-950/40 text-rose-200"
+                    : "border-emerald-800 bg-emerald-950/40 text-emerald-200"
+                }`}
               >
-                {avisoPersistencia}
+                {mensagem.texto}
               </p>
             )}
 
@@ -82,17 +169,23 @@ export default function CaracterizacaoEquipamentoPage() {
                 type="button"
                 onClick={() => {
                   form.reset();
-                  setAvisoPersistencia("");
+                  setMensagem(null);
                 }}
+                disabled={carregando || salvando}
                 className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-600 px-5 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-slate-400 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
                 Limpar
               </button>
               <button
                 type="submit"
+                disabled={carregando || salvando}
                 className="inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-500 px-6 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
               >
-                Validar cadastro
+                {carregando
+                  ? "Carregando..."
+                  : salvando
+                    ? "Salvando..."
+                    : "Salvar cadastro"}
               </button>
             </div>
           </form>

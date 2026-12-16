@@ -1,10 +1,10 @@
 # SafeLife AI
 
-Aplicação de monitoramento preditivo de caldeiras construída com Next.js App Router. A autenticação individual usa Supabase Auth; os dados persistidos de caldeiras, regiões e preferências ficam no MongoDB.
+Aplicação de monitoramento preditivo de caldeiras construída com Next.js App Router. A autenticação e a persistência de dados usam Supabase Auth, Postgres e Storage.
 
 Requisito de execução: Node.js 22 ou superior.
 
-As páginas e APIs de dados exigem uma sessão autenticada. O Supabase é usado somente para identidade e sessão; o servidor valida o proprietário antes de consultar ou gravar documentos no MongoDB.
+As páginas e APIs de dados exigem uma sessão autenticada. O servidor valida o proprietário e as políticas RLS isolam os registros de cada usuário.
 
 ## Executar localmente
 
@@ -32,25 +32,12 @@ Se `.env.local` ainda não existir, crie-o a partir de `.env.example` e configur
 5. Nunca use `service_role` ou uma chave `secret` em variáveis `NEXT_PUBLIC_*`, no navegador ou em commits. `.env.local` já está no `.gitignore`. As sessões Supabase são mantidas em cookies `HttpOnly`; em produção também usam `Secure`.
 6. Login, cadastro, atualização de senha e gravações autenticadas passam por rotas server-side. Cadastros com confirmação retornam por `/auth/callback`; a recuperação usa `/auth/confirm`.
 7. Cadastros novos podem exigir confirmação por e-mail conforme as opções de **Authentication > Providers > Email** no Supabase.
-8. No **SQL Editor** do Supabase, execute `supabase/migrations/20261207_user_roles.sql`. Essa migração cria `public.profiles`, cria o perfil automaticamente para novos usuários e preenche perfis de usuários já existentes.
+8. No **SQL Editor** do Supabase, execute `supabase/schema.sql` e, em seguida, as migrações ainda não aplicadas em `supabase/migrations`. A migração `20261209_caldeira_documentos.sql` depende de `20261210183000_current_user_role_compat.sql`; aplique essa dependência primeiro.
+9. Execute `20261216160000_persistir_empresa_inspecoes.sql` para criar as tabelas, políticas RLS, funções de gravação e o bucket privado de documentos de inspeção.
 
 Se o cadastro falhar, consulte os logs da função `/auth/signup` em **Vercel > Logs**; a aplicação registra o erro retornado pelo Supabase sem expor detalhes técnicos na tela.
 
-## Configurar o MongoDB
-
-1. Crie um cluster MongoDB Atlas e um usuário de banco com acesso somente ao banco da aplicação.
-2. Copie a URI de conexão e configure `MONGODB_URI` no `.env.local` e nas variáveis de ambiente da Vercel. A URI deve incluir o nome do banco, por exemplo `...mongodb.net/safelife?retryWrites=true&w=majority`. `MONGODB_DB` é opcional para sobrescrever o nome.
-3. O servidor reutiliza o cliente MongoDB e cria índices únicos para os documentos. Não exponha a URI em variáveis `NEXT_PUBLIC_*`.
-4. Os endpoints persistem caldeiras, combustíveis, regiões, leituras de telemetria e preferências em coleções MongoDB, sempre vinculando os documentos ao `user.id` validado pelo Supabase. Use `GET` e `POST /api/caldeiras/{id}/leituras` para consultar e gravar leituras.
-
-### Importar dados já existentes do Supabase
-
-Antes de apontar o app para MongoDB, importe os registros existentes. O script não grava documentos por padrão e não sobrescreve documentos já presentes no MongoDB:
-
-1. Se ainda não executou o esquema antigo no Supabase, execute `supabase/schema.sql` e `supabase/migrations/20261202_minhas_caldeiras.sql` no SQL Editor.
-2. No terminal local, carregue temporariamente `SUPABASE_SERVICE_ROLE_KEY` (ela não deve ser salva no `.env.local`, em commits ou em `NEXT_PUBLIC_*`).
-3. Com Node.js 22, rode `node --env-file=.env.local scripts/migrate-supabase-data-to-mongodb.mjs` para conferir as quantidades e acrescente `--apply` para importar. Exporte `SUPABASE_SERVICE_ROLE_KEY` apenas no terminal usado para executar o script. Ele copia caldeiras, combustíveis, regiões e preferências sem apagar dados no Supabase nem substituir documentos já importados.
-4. Após conferir os dados, configure `MONGODB_URI` na Vercel e faça redeploy. Mantenha o Supabase configurado para autenticação.
+Os cadastros de empresa e inspeção são salvos no Supabase. As rotas autenticadas validam os dados no servidor, e os PDFs da inspeção ficam no bucket privado `documentos-inspecoes`, vinculados ao usuário e à inspeção.
 
 ### Login de desenvolvimento por username
 
@@ -76,8 +63,6 @@ O e-mail deve pertencer a um usuário já cadastrado no Supabase Auth. O servido
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chave pública anon/publishable | Pública |
    | `NEXT_PUBLIC_SITE_URL` | URL canônica do app, sem `/` no final (recomendado; a Vercel usa sua URL de produção/preview como fallback) | Pública |
    | `PASSWORD_RECOVERY_SECRET` | Segredo aleatório de pelo menos 32 bytes | Somente servidor |
-   | `MONGODB_URI` | URI do banco de dados MongoDB | Somente servidor |
-   | `MONGODB_DB` | Nome do banco (opcional se estiver na URI) | Somente servidor |
    | `DEV_LOGIN_USERNAME` e `DEV_LOGIN_EMAIL` | Alias e e-mail existente do usuário de desenvolvimento | Somente servidor |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET_KEY` | Chaves do Cloudflare Turnstile; ambas ativam o CAPTCHA | Pública / somente servidor |
 
@@ -116,8 +101,8 @@ O e-mail deve pertencer a um usuário já cadastrado no Supabase Auth. O servido
 
 - Confirme que o deployment da Vercel concluiu e abra a URL de produção.
 - No Supabase, permita os callbacks de confirmação e recuperação descritos acima.
-- Configure e teste `MONGODB_URI` no ambiente de produção; as APIs retornam erro se o MongoDB não estiver configurado.
-- A autenticação continua dependendo do Supabase. O MongoDB armazena dados da aplicação com isolamento por `owner_id`; não use credenciais administrativas do banco em código cliente.
+- Configure o esquema e as migrações do Supabase antes de testar as gravações.
+- O Supabase armazena os dados da aplicação com isolamento por `owner_id`; mantenha RLS ativa e não use chaves administrativas no código cliente.
 
 ## Estrutura
 
@@ -125,7 +110,6 @@ O e-mail deve pertencer a um usuário já cadastrado no Supabase Auth. O servido
 app/                    páginas Next.js
 components/             componentes de caldeiras, inspeção e interface
 lib/supabase/           clientes Supabase para navegador e servidor
-lib/mongodb.ts          conexão reutilizável e índices MongoDB
 lib/schemas.ts          validação de dados com Zod
 lib/caldeira-dados.ts   dados locais de demonstração
 ```
@@ -140,14 +124,14 @@ impressão/PDF pelo navegador. Ao abrir uma região, o botão leva para
 O escopo atual do MVP aceita caldeiras aquatubulares, vapor superaquecido e
 categorias NR-13 A. Em bancos existentes, execute
 `supabase/migrations/20261216_status_caldeira.sql` antes de usar o cadastro e o
-status no painel. Os formulários de empresa e inspeção ainda são prévias:
-validam os dados, mas não os salvam; os PDFs da inspeção permanecem no navegador.
+status no painel. Execute também
+`supabase/migrations/20261216160000_persistir_empresa_inspecoes.sql` para
+habilitar a gravação dos dados da empresa, contatos, inspeções e PDFs.
 
-Para a importação inicial dos dados antigos do Supabase:
+Para preparar um banco Supabase existente:
 
-1. Execute `supabase/migrations/20261202_minhas_caldeiras.sql` no SQL Editor
-   do projeto.
-2. A migração cria as tabelas de regiões e preferências necessárias ao
-   importador. Depois, use o script descrito em “Importar dados já existentes”.
-3. O arquivo `supabase/seed.sql` é um seed histórico opcional para o banco
+1. Aplique `supabase/schema.sql` e as migrações pendentes conforme as
+   instruções acima; execute `20261216160000_persistir_empresa_inspecoes.sql`
+   antes de gravar os formulários de empresa ou inspeção.
+2. O arquivo `supabase/seed.sql` é um seed histórico opcional para o banco
    antigo; substitua o UUID e descomente o bloco antes de usá-lo.

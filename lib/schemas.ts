@@ -740,10 +740,14 @@ export const inspecaoSchema = z
                 ),
               },
             },
-            outrasSecoes: outrasSecoes.map(({ nome, texto }) => ({
-              nome,
-              texto,
-            })),
+            outrasSecoes: outrasSecoes.map(
+              ({ id, nome, texto, personalizada }) => ({
+                id,
+                nome,
+                texto,
+                personalizada,
+              })
+            ),
           };
         }
       ),
