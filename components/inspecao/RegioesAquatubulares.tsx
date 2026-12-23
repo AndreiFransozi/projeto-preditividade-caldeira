@@ -319,7 +319,13 @@ function ItemRegiao({
           aria-labelledby={idBotao}
           className="space-y-7 border-t border-slate-700 p-4 sm:p-5"
         >
-          <div className="space-y-6">
+          <a
+            href={`#${idPainel}-subregioes`}
+            className="inline-flex text-sm font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200"
+          >
+            Ir para o cadastro das sub-regiões desta região
+          </a>
+          <div id={`${idPainel}-subregioes`} className="space-y-6">
             {subRegioes.map((subRegiao, indiceSubRegiao) => (
               <SubRegiao
                 key={subRegiao.subArrayKey}

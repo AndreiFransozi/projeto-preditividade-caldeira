@@ -267,7 +267,7 @@ export default function FormularioCaldeira() {
         mensagem: "Caldeira salva com sucesso.",
       });
       setArquivoPdf(null);
-      router.push("/minhas-caldeiras");
+      router.push(`/caldeiras/${encodeURIComponent(result.id)}/relatorios`);
       router.refresh();
     } catch (error) {
       setFeedback({
@@ -303,6 +303,17 @@ export default function FormularioCaldeira() {
         )}
         className="space-y-5"
       >
+        <aside className="rounded-xl border border-sky-800/70 bg-sky-950/30 p-4 text-sm text-slate-200">
+          <strong className="text-white">Regiões e sub-regiões:</strong>{" "}
+          cadastre-as nas inspeções da caldeira depois de salvar este
+          equipamento.{" "}
+          <a
+            href="/caracterizacao-inspecao"
+            className="font-semibold text-sky-300 underline underline-offset-4 hover:text-sky-200"
+          >
+            Abrir cadastro de inspeção
+          </a>
+        </aside>
         <p className="text-sm text-slate-400">
           <span className="text-rose-300">*</span> Campos obrigatórios
         </p>

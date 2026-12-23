@@ -121,6 +121,19 @@ classe, personalização de colunas com arrastar e soltar, exportação CSV e
 impressão/PDF pelo navegador. Ao abrir uma região, o botão leva para
 `/caldeiras/[id]/regioes`.
 
+Após entrar ou criar uma conta, o primeiro destino é `/caracterizacao-equipamento`,
+onde é possível cadastrar e editar os dados da empresa e consultar a conta de
+acesso atual. Novos usuários criam a própria conta pela tela de cadastro; os
+registros continuam isolados por usuário.
+
+Na lista de caldeiras, cada equipamento oferece acesso ao histórico de
+inspeções, regiões e sub-regiões em `/caldeiras/[id]/relatorios` e à exportação
+completa em `/caldeiras/[id]/exportar`. A exportação inclui os dados da caldeira
+e os relacionamentos salvos (combustíveis, documentos, inspeções, regiões e
+sub-regiões) em CSV compatível com Excel. Regiões e sub-regiões são cadastradas
+como parte de uma inspeção; as listagens exibem cada registro associado à
+caldeira selecionada.
+
 O escopo atual do MVP aceita caldeiras aquatubulares, vapor superaquecido e
 categorias NR-13 A. Em bancos existentes, execute
 `supabase/migrations/20261216_status_caldeira.sql` antes de usar o cadastro e o

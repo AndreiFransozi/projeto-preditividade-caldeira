@@ -74,7 +74,7 @@ export async function middleware(request) {
   }
 
   if (user && (pathname === "/" || pathname === "/login" || pathname === "/cadastro")) {
-    return redirect(request, "/minhas-caldeiras", refreshedCookies);
+    return redirect(request, "/caracterizacao-equipamento", refreshedCookies);
   }
 
   if (!user && !publicPages.has(pathname)) {

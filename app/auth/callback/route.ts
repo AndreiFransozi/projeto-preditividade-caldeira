@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
 
     if (!error) {
       const response = NextResponse.redirect(
-        new URL("/minhas-caldeiras", origin)
+        new URL("/caracterizacao-equipamento", origin)
       );
       response.headers.set("Cache-Control", "no-store");
       response.cookies.set(PASSWORD_RECOVERY_COOKIE, "", {

@@ -311,6 +311,13 @@ export default function MinhasCaldeiras() {
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
+            onClick={() => router.push("/caracterizacao-equipamento")}
+            className="min-h-11 rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+          >
+            Empresa e usuários
+          </button>
+          <button
+            type="button"
             onClick={() => router.push("/caracterizacao-inspecao")}
             className="min-h-11 rounded-lg border border-sky-400/50 px-4 py-2 text-sm font-semibold text-sky-200 hover:bg-sky-400/10"
           >
@@ -457,6 +464,20 @@ export default function MinhasCaldeiras() {
                                   PDF: {documento.nome}
                                 </a>
                               ))}
+                              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                                <a
+                                  href={`/caldeiras/${encodeURIComponent(caldeira.id)}/relatorios`}
+                                  className="font-medium text-sky-300 underline underline-offset-4 hover:text-sky-200"
+                                >
+                                  Inspeções, regiões e sub-regiões
+                                </a>
+                                <a
+                                  href={`/caldeiras/${encodeURIComponent(caldeira.id)}/exportar`}
+                                  className="font-medium text-sky-300 underline underline-offset-4 hover:text-sky-200"
+                                >
+                                  Exportar cadastro completo
+                                </a>
+                              </div>
                             </div>
                           )}
                           {id === "status" && rotuloStatus(caldeira.status)}

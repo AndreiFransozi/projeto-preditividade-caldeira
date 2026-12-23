@@ -19,6 +19,11 @@ export default function CaracterizacaoEquipamentoPage() {
   } | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [usuario, setUsuario] = useState<{
+    nome: string;
+    empresa: string;
+    email: string;
+  } | null>(null);
   const form = useForm<CaracterizacaoFormData>({
     resolver: zodResolver(caracterizacaoSchema),
     defaultValues: {
@@ -62,8 +67,9 @@ export default function CaracterizacaoEquipamentoPage() {
           );
         }
 
-        if (!cancelado && resultado.empresa) {
-          form.reset(resultado.empresa);
+        if (!cancelado) {
+          setUsuario(resultado.usuario ?? null);
+          if (resultado.empresa) form.reset(resultado.empresa);
         }
       } catch (erro) {
         if (!cancelado) {
@@ -129,7 +135,7 @@ export default function CaracterizacaoEquipamentoPage() {
             SafeLife AI · Equipamentos
           </p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            Caracterização de equipamento
+            Cadastro da empresa e usuários
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">
             Cadastre a empresa e os contatos responsáveis pela contratação de
@@ -143,6 +149,26 @@ export default function CaracterizacaoEquipamentoPage() {
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-5"
           >
+            {usuario && (
+              <section className="rounded-2xl border border-slate-700 bg-slate-900/80 p-5 shadow-xl shadow-black/10 sm:p-7">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-300">
+                  Conta de acesso
+                </p>
+                <h2 className="mt-1 text-xl font-semibold text-white">
+                  Usuário cadastrado
+                </h2>
+                <p className="mt-2 text-sm text-slate-300">
+                  {usuario.nome || usuario.email}
+                  {usuario.empresa ? ` · ${usuario.empresa}` : ""}
+                  {usuario.email ? ` · ${usuario.email}` : ""}
+                </p>
+                <p className="mt-2 text-sm text-slate-400">
+                  Novos usuários criam suas próprias contas pela opção “Criar
+                  conta” na tela de acesso. Os cadastros de caldeiras permanecem
+                  separados por conta.
+                </p>
+              </section>
+            )}
             <fieldset
               disabled={carregando || salvando}
               className="min-w-0 space-y-5 border-0 p-0"

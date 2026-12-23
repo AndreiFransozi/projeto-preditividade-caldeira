@@ -18,7 +18,9 @@ export async function GET(
   // O RLS garante que só aparece caldeira que o usuário pode ver.
   const { data: caldeira, error } = await supabase
     .from("caldeiras")
-    .select("id, descricao_curta, numero_equipamento, caldeira_regioes(*)")
+    .select(
+    "id, descricao_curta, numero_equipamento, caldeira_regioes(*), inspecoes(id, tipo_inspecao, empresa_inspecao, responsavel_tecnico, data_inspecao, numero_art, inspecao_regioes(id, tipo_regiao, codigo, nome, classe_conservacao, criticidade, espessura_atual_mm, espessura_minima_mm, vida_remanescente_anos, conduta_tecnica, inspecao_subregioes(*)))"
+    )
     .eq("id", id)
     .maybeSingle();
 
@@ -46,6 +48,7 @@ export async function GET(
       regioes: ((caldeira.caldeira_regioes ?? []) as CaldeiraRegiaoRow[]).map(
         mapRegiao
       ),
+      inspecoes: caldeira.inspecoes ?? [],
     },
     { headers: { "Cache-Control": "no-store" } }
   );

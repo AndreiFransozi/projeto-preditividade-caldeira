@@ -45,7 +45,7 @@ export default function SignupForm() {
         return;
       }
 
-      router.replace("/minhas-caldeiras");
+      router.replace("/caracterizacao-equipamento");
       router.refresh();
     } catch (submitError) {
       setError(

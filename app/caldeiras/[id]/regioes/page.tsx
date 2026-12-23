@@ -29,6 +29,36 @@ export default function RegioesCaldeiraPage() {
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const [nomeCaldeira, setNomeCaldeira] = useState("Caldeira");
   const [regioes, setRegioes] = useState<RegiaoCaldeira[]>([]);
+  const [inspecoes, setInspecoes] = useState<
+    {
+      id: string;
+      tipo_inspecao: string;
+      empresa_inspecao: string;
+      responsavel_tecnico: string;
+      data_inspecao: string;
+      numero_art: string;
+      inspecao_regioes: {
+        id: string;
+        tipo_regiao: string;
+        codigo: string;
+        nome: string;
+        classe_conservacao: number | null;
+        criticidade: number | null;
+        espessura_atual_mm: number | null;
+        espessura_minima_mm: number | null;
+        vida_remanescente_anos: number | null;
+        conduta_tecnica: string | null;
+        inspecao_subregioes: {
+          id: string;
+          codigo: string;
+          nome: string;
+          material: string | null;
+          espessura_nominal: number | null;
+          espessura_minima_calculada: number | null;
+        }[];
+      }[];
+    }[]
+  >([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -44,6 +74,7 @@ export default function RegioesCaldeiraPage() {
           if (!cancelado) {
             setNomeCaldeira(dados.caldeira.nome);
             setRegioes(dados.regioes);
+            setInspecoes(dados.inspecoes ?? []);
           }
         } else if (resposta.status === 401) {
           router.replace("/login");
@@ -84,6 +115,20 @@ export default function RegioesCaldeiraPage() {
           <p className="mt-3 max-w-3xl text-sm text-slate-300">
             Ranking por classe de conservação, vida remanescente e margem de espessura.
           </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <a
+              href={`/caldeiras/${encodeURIComponent(id)}/relatorios`}
+              className="inline-flex min-h-10 items-center rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+            >
+              Inspeções e sub-regiões
+            </a>
+            <a
+              href={`/caldeiras/${encodeURIComponent(id)}/exportar`}
+              className="inline-flex min-h-10 items-center rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400"
+            >
+              Exportar cadastro completo
+            </a>
+          </div>
         </header>
 
         {erro && (
@@ -138,6 +183,72 @@ export default function RegioesCaldeiraPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {!carregando && !erro && (
+          <section className="mt-8 space-y-4">
+            <h2 className="text-2xl font-bold text-white">
+              Regiões e sub-regiões das inspeções
+            </h2>
+            {inspecoes.length === 0 ? (
+              <p className="rounded-xl border border-slate-700 bg-slate-900/80 px-5 py-8 text-slate-300">
+                As regiões e sub-regiões aparecerão aqui após o cadastro de uma
+                inspeção para esta caldeira.
+              </p>
+            ) : (
+              inspecoes.flatMap((inspecao) =>
+                inspecao.inspecao_regioes.map((regiao) => (
+                  <article
+                    key={regiao.id}
+                    className="rounded-xl border border-slate-700 bg-slate-900/80 p-5"
+                  >
+                    <h3 className="font-semibold text-white">
+                      {regiao.codigo} — {regiao.nome}
+                      <span className="ml-2 text-sm font-normal text-slate-400">
+                        · inspeção {formatarData(inspecao.data_inspecao)}
+                      </span>
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-400">
+                      {regiao.tipo_regiao} · Classe{" "}
+                      {regiao.classe_conservacao ?? "não informada"} ·
+                      Criticidade {regiao.criticidade ?? "não informada"}
+                    </p>
+                    {regiao.inspecao_subregioes.length > 0 && (
+                      <div className="mt-4 overflow-x-auto">
+                        <table className="w-full min-w-[600px] text-left text-sm">
+                          <thead className="text-slate-300">
+                            <tr>
+                              <th className="border-b border-slate-700 px-3 py-2">Sub-região</th>
+                              <th className="border-b border-slate-700 px-3 py-2">Material</th>
+                              <th className="border-b border-slate-700 px-3 py-2">Espessura nominal</th>
+                              <th className="border-b border-slate-700 px-3 py-2">Espessura mínima calculada</th>
+                            </tr>
+                          </thead>
+                          <tbody className="text-slate-200">
+                            {regiao.inspecao_subregioes.map((subRegiao) => (
+                              <tr key={subRegiao.id}>
+                                <td className="border-b border-slate-800 px-3 py-2">
+                                  {subRegiao.nome || subRegiao.codigo}
+                                </td>
+                                <td className="border-b border-slate-800 px-3 py-2">
+                                  {subRegiao.material ?? "Não informado"}
+                                </td>
+                                <td className="border-b border-slate-800 px-3 py-2">
+                                  {formatarNumero(subRegiao.espessura_nominal ?? undefined)}
+                                </td>
+                                <td className="border-b border-slate-800 px-3 py-2">
+                                  {formatarNumero(subRegiao.espessura_minima_calculada ?? undefined)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </article>
+                ))
+              )
+            )}
+          </section>
         )}
       </div>
     </main>

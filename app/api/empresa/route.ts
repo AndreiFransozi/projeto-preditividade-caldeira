@@ -42,7 +42,17 @@ export async function GET() {
   }
 
   if (!proprietario) {
-    return NextResponse.json({ empresa: null }, { headers: noStore });
+    return NextResponse.json(
+      {
+        empresa: null,
+        usuario: {
+          nome: user.user_metadata?.full_name ?? "",
+          empresa: user.user_metadata?.company_name ?? "",
+          email: user.email ?? "",
+        },
+      },
+      { headers: noStore }
+    );
   }
 
   const { data: contatos, error: contatosError } = await supabase
@@ -82,6 +92,11 @@ export async function GET() {
         },
         responsavelContratacao: contato("contratacao"),
         responsavelOperacao: contato("operacao"),
+      },
+      usuario: {
+        nome: user.user_metadata?.full_name ?? "",
+        empresa: user.user_metadata?.company_name ?? "",
+        email: user.email ?? "",
       },
     },
     { headers: noStore }

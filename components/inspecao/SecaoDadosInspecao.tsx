@@ -31,6 +31,7 @@ export default function SecaoDadosInspecao() {
   const {
     control,
     register,
+    setValue,
     formState: { errors },
   } = useFormContext<InspecaoFormInput, unknown, InspecaoFormData>();
   const erros = errors.inspecao;
@@ -40,6 +41,8 @@ export default function SecaoDadosInspecao() {
 
     async function carregarCaldeiras() {
       try {
+        const caldeiraSelecionada =
+          new URLSearchParams(window.location.search).get("caldeira") ?? "";
         const resposta = await fetch("/api/caldeiras", { cache: "no-store" });
         if (resposta.status === 401) {
           router.replace("/login");
@@ -55,12 +58,14 @@ export default function SecaoDadosInspecao() {
           throw new Error("A resposta de caldeiras está em formato inválido.");
         }
         if (!cancelado) {
-          setCaldeiras(
-            resultado.caldeiras.map((caldeira: CaldeiraOpcao) => ({
+          const opcoes: CaldeiraOpcao[] = resultado.caldeiras.map((caldeira: CaldeiraOpcao) => ({
               id: caldeira.id,
               nome: caldeira.nome,
-            }))
-          );
+            }));
+          setCaldeiras(opcoes);
+          if (opcoes.some((caldeira) => caldeira.id === caldeiraSelecionada)) {
+            setValue("inspecao.caldeiraId", caldeiraSelecionada);
+          }
           setErroCaldeiras("");
         }
       } catch (erroCarregamento) {
@@ -80,7 +85,7 @@ export default function SecaoDadosInspecao() {
     return () => {
       cancelado = true;
     };
-  }, [router]);
+  }, [router, setValue]);
 
   return (
     <section
